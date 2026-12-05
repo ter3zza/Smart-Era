@@ -1,0 +1,192 @@
+{
+  "entities": {
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private user account state, PII, settings, currency, quests, and username slot inventory.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "staticId": { "type": "number" },
+        "email": { "type": "string", "maxLength": 254 },
+        "coins": { "type": "number" },
+        "xp": { "type": "number" },
+        "level": { "type": "number" },
+        "usernameSlotLimit": { "type": "number" },
+        "ownedUsernames": { "type": "array" },
+        "purchasedItemIds": { "type": "array" },
+        "solvedTopicIds": { "type": "array" },
+        "solvedPracticeIds": { "type": "array" },
+        "questState": { "type": "object" },
+        "settings": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "staticId",
+        "email",
+        "coins",
+        "xp",
+        "level",
+        "usernameSlotLimit",
+        "ownedUsernames",
+        "purchasedItemIds",
+        "solvedTopicIds",
+        "solvedPracticeIds",
+        "questState",
+        "settings",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Publicly searchable Smart Era player profile with sequential static ID, category ELOs, streak, peak ELO, and equipped customization (zero PII).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "staticId": { "type": "number" },
+        "isPublic": { "type": "boolean" },
+        "activeUsername": { "type": "string", "minLength": 3, "maxLength": 20, "pattern": "^[a-z0-9_]{3,20}$" },
+        "ownedUsernames": { "type": "array" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "trackId": { "type": "string", "enum": ["fizmat", "himbio"] },
+        "eloGeneral": { "type": "number" },
+        "eloMath": { "type": "number" },
+        "eloPhysics": { "type": "number" },
+        "peakElo": { "type": "number" },
+        "peakCategory": { "type": "string", "enum": ["general", "math", "physics"] },
+        "winStreak": { "type": "number" },
+        "maxWinStreak": { "type": "number" },
+        "wins": { "type": "number" },
+        "losses": { "type": "number" },
+        "topicsCompleted": { "type": "number" },
+        "xp": { "type": "number" },
+        "level": { "type": "number" },
+        "avatarId": { "type": "string", "maxLength": 64 },
+        "customAvatarUrl": { "type": "string", "maxLength": 65000 },
+        "nameStyleId": { "type": "string", "maxLength": 64 },
+        "frameId": { "type": "string", "maxLength": 64 },
+        "bannerId": { "type": "string", "maxLength": 64 },
+        "titleId": { "type": "string", "maxLength": 64 },
+        "badgeId": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "staticId",
+        "isPublic",
+        "activeUsername",
+        "ownedUsernames",
+        "displayName",
+        "trackId",
+        "eloGeneral",
+        "eloMath",
+        "eloPhysics",
+        "peakElo",
+        "peakCategory",
+        "winStreak",
+        "maxWinStreak",
+        "wins",
+        "losses",
+        "topicsCompleted",
+        "xp",
+        "level",
+        "frameId",
+        "bannerId",
+        "titleId",
+        "badgeId",
+        "updatedAt"
+      ]
+    },
+    "Counter": {
+      "title": "Counter",
+      "description": "Atomic sequential ID allocator for registered Smart Era users.",
+      "type": "object",
+      "properties": {
+        "nextId": { "type": "number" }
+      },
+      "required": ["nextId"]
+    },
+    "UsernameClaim": {
+      "title": "UsernameClaim",
+      "description": "Atomic unique @username reservation document keyed by lowercase handle.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "handle": { "type": "string", "minLength": 3, "maxLength": 20, "pattern": "^[a-z0-9_]{3,20}$" },
+        "claimedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "handle", "claimedAt"]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Immutable competitive match record stored under a player's public profile.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isPublic": { "type": "boolean" },
+        "mode": { "type": "string", "enum": ["blitz", "full"] },
+        "category": { "type": "string", "enum": ["general", "math", "physics"] },
+        "opponentName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "opponentUsername": { "type": "string", "minLength": 3, "maxLength": 30 },
+        "opponentElo": { "type": "number" },
+        "playerScore": { "type": "number" },
+        "opponentScore": { "type": "number" },
+        "accuracy": { "type": "number" },
+        "avgTimeSec": { "type": "number" },
+        "won": { "type": "boolean" },
+        "eloBefore": { "type": "number" },
+        "eloAfter": { "type": "number" },
+        "eloDelta": { "type": "number" },
+        "coinsEarned": { "type": "number" },
+        "xpEarned": { "type": "number" },
+        "breakdown": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerUid",
+        "isPublic",
+        "mode",
+        "category",
+        "opponentName",
+        "opponentUsername",
+        "opponentElo",
+        "playerScore",
+        "opponentScore",
+        "accuracy",
+        "avgTimeSec",
+        "won",
+        "eloBefore",
+        "eloAfter",
+        "eloDelta",
+        "coinsEarned",
+        "xpEarned",
+        "breakdown",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Private user account data and PII isolated strictly to the account owner."
+    },
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Publicly readable Smart Era profiles for leaderboard ranking and player search."
+    },
+    "/publicProfiles/{userId}/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchRecord" },
+      "description": "Immutable competitive match history records attached to a player's public profile."
+    },
+    "/counters/{counterId}": {
+      "schema": { "$ref": "#/entities/Counter" },
+      "description": "Sequential registration ID counter (counters/users)."
+    },
+    "/usernames/{handle}": {
+      "schema": { "$ref": "#/entities/UsernameClaim" },
+      "description": "Global unique username handle registry for collision-free @username claims."
+    }
+  }
+}

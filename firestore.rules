@@ -1,0 +1,348 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHandle(handle) {
+      return handle is string && handle.size() >= 3 && handle.size() <= 20 && handle.matches('^[a-z0-9_]{3,20}$');
+    }
+
+    function isValidStringList(arr, maxLen, itemMaxSize) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() >= 1 && arr[0].size() <= itemMaxSize));
+    }
+
+    function isValidSettings(s) {
+      return s is map
+        && s.keys().hasAll(['themeMode', 'glassEnabled', 'customAccent', 'soundEnabled'])
+        && s.keys().hasOnly(['themeMode', 'glassEnabled', 'customAccent', 'soundEnabled'])
+        && s.themeMode in ['light', 'dark', 'system']
+        && s.glassEnabled is bool
+        && s.customAccent is string && s.customAccent.size() >= 4 && s.customAccent.size() <= 20
+        && s.soundEnabled is bool;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'coins', 'xp', 'level', 'usernameSlotLimit',
+          'ownedUsernames', 'purchasedItemIds', 'solvedTopicIds',
+          'solvedPracticeIds', 'questState', 'settings', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'staticId', 'email', 'coins', 'xp', 'level', 'usernameSlotLimit',
+          'ownedUsernames', 'purchasedItemIds', 'solvedTopicIds',
+          'solvedPracticeIds', 'questState', 'settings', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && (!('staticId' in data) || (data.staticId is number && data.staticId >= 1 && data.staticId <= 10000000))
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.coins is number && data.coins >= 0 && data.coins <= 100000000
+        && data.xp is number && data.xp >= 0 && data.xp <= 100000000
+        && data.level is number && data.level >= 1 && data.level <= 500
+        && data.usernameSlotLimit is number && data.usernameSlotLimit >= 1 && data.usernameSlotLimit <= 100
+        && data.ownedUsernames is list && data.ownedUsernames.size() >= 1 && data.ownedUsernames.size() <= 100
+        && isValidHandle(data.ownedUsernames[0])
+        && isValidStringList(data.purchasedItemIds, 250, 64)
+        && isValidStringList(data.solvedTopicIds, 500, 64)
+        && isValidStringList(data.solvedPracticeIds, 2000, 64)
+        && data.questState is map
+        && isValidSettings(data.settings)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'isPublic', 'activeUsername', 'ownedUsernames', 'displayName',
+          'trackId', 'eloGeneral', 'eloMath', 'eloPhysics', 'peakElo',
+          'peakCategory', 'winStreak', 'maxWinStreak', 'wins', 'losses',
+          'topicsCompleted', 'xp', 'level', 'frameId',
+          'bannerId', 'titleId', 'badgeId', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'staticId', 'isPublic', 'activeUsername', 'ownedUsernames', 'displayName',
+          'trackId', 'eloGeneral', 'eloMath', 'eloPhysics', 'peakElo',
+          'peakCategory', 'winStreak', 'maxWinStreak', 'wins', 'losses',
+          'topicsCompleted', 'xp', 'level', 'avatarId', 'customAvatarUrl', 'nameStyleId',
+          'frameId', 'bannerId', 'titleId', 'badgeId', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && (!('staticId' in data) || (data.staticId is number && data.staticId >= 1 && data.staticId <= 10000000))
+        && data.isPublic == true
+        && isValidHandle(data.activeUsername)
+        && data.ownedUsernames is list && data.ownedUsernames.size() >= 1 && data.ownedUsernames.size() <= 100
+        && isValidHandle(data.ownedUsernames[0])
+        && data.activeUsername in data.ownedUsernames
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40
+        && data.trackId in ['fizmat', 'himbio']
+        && data.eloGeneral is number && data.eloGeneral >= 100 && data.eloGeneral <= 5000
+        && data.eloMath is number && data.eloMath >= 100 && data.eloMath <= 5000
+        && data.eloPhysics is number && data.eloPhysics >= 100 && data.eloPhysics <= 5000
+        && data.peakElo is number && data.peakElo >= 100 && data.peakElo <= 5000
+        && data.peakCategory in ['general', 'math', 'physics']
+        && data.winStreak is number && data.winStreak >= 0 && data.winStreak <= 10000
+        && data.maxWinStreak is number && data.maxWinStreak >= 0 && data.maxWinStreak <= 10000
+        && data.wins is number && data.wins >= 0 && data.wins <= 100000
+        && data.losses is number && data.losses >= 0 && data.losses <= 100000
+        && data.topicsCompleted is number && data.topicsCompleted >= 0 && data.topicsCompleted <= 10000
+        && data.xp is number && data.xp >= 0 && data.xp <= 100000000
+        && data.level is number && data.level >= 1 && data.level <= 500
+        && (!('avatarId' in data) || (data.avatarId is string && data.avatarId.size() >= 1 && data.avatarId.size() <= 64))
+        && (!('nameStyleId' in data) || (data.nameStyleId is string && data.nameStyleId.size() >= 1 && data.nameStyleId.size() <= 64))
+        && (!('customAvatarUrl' in data) || (
+          data.customAvatarUrl is string
+          && data.customAvatarUrl.size() <= 65000
+          && (data.customAvatarUrl == '' || data.customAvatarUrl.matches('^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$'))
+        ))
+        && data.frameId is string && data.frameId.size() >= 1 && data.frameId.size() <= 64
+        && data.bannerId is string && data.bannerId.size() >= 1 && data.bannerId.size() <= 64
+        && data.titleId is string && data.titleId.size() >= 1 && data.titleId.size() <= 64
+        && data.badgeId is string && data.badgeId.size() >= 1 && data.badgeId.size() <= 64
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUsernameClaim(data, handle) {
+      return data.keys().hasAll(['ownerUid', 'handle', 'claimedAt'])
+        && data.keys().hasOnly(['ownerUid', 'handle', 'claimedAt'])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidHandle(data.handle)
+        && data.handle == handle
+        && data.claimedAt is timestamp;
+    }
+
+    function isValidMatchRecord(data, userId) {
+      return data.keys().hasAll([
+          'ownerUid', 'isPublic', 'mode', 'category', 'opponentName',
+          'opponentUsername', 'opponentElo', 'playerScore', 'opponentScore',
+          'accuracy', 'avgTimeSec', 'won', 'eloBefore', 'eloAfter', 'eloDelta',
+          'coinsEarned', 'xpEarned', 'breakdown', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'isPublic', 'mode', 'category', 'opponentName',
+          'opponentUsername', 'opponentElo', 'playerScore', 'opponentScore',
+          'accuracy', 'avgTimeSec', 'won', 'eloBefore', 'eloAfter', 'eloDelta',
+          'coinsEarned', 'xpEarned', 'breakdown', 'createdAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && data.isPublic == true
+        && data.mode in ['blitz', 'full']
+        && data.category in ['general', 'math', 'physics']
+        && data.opponentName is string && data.opponentName.size() >= 1 && data.opponentName.size() <= 50
+        && data.opponentUsername is string && data.opponentUsername.size() >= 3 && data.opponentUsername.size() <= 30
+        && data.opponentElo is number && data.opponentElo >= 100 && data.opponentElo <= 5000
+        && data.playerScore is number && data.playerScore >= 0 && data.playerScore <= 100
+        && data.opponentScore is number && data.opponentScore >= 0 && data.opponentScore <= 100
+        && data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100
+        && data.avgTimeSec is number && data.avgTimeSec >= 0 && data.avgTimeSec <= 3600
+        && data.won is bool
+        && data.eloBefore is number && data.eloBefore >= 100 && data.eloBefore <= 5000
+        && data.eloAfter is number && data.eloAfter >= 100 && data.eloAfter <= 5000
+        && data.eloDelta is number && data.eloDelta >= -50 && data.eloDelta <= 50
+        && data.coinsEarned is number && data.coinsEarned >= 0 && data.coinsEarned <= 1000
+        && data.xpEarned is number && data.xpEarned >= 0 && data.xpEarned <= 5000
+        && data.breakdown is map
+        && data.createdAt is timestamp;
+    }
+
+    // --- Health probe ---
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // --- Atomic Sequential ID Counter ---
+    match /counters/{counterId} {
+      allow get: if isValidId(counterId) && isVerified();
+      allow list: if false;
+      allow create: if counterId == 'users'
+        && isVerified()
+        && incoming().keys().hasAll(['nextId'])
+        && incoming().keys().hasOnly(['nextId'])
+        && incoming().nextId is number
+        && incoming().nextId == 2;
+      allow update: if counterId == 'users'
+        && isVerified()
+        && incoming().keys().hasAll(['nextId'])
+        && incoming().keys().hasOnly(['nextId'])
+        && incoming().nextId is number
+        && existing().nextId is number
+        && incoming().nextId == existing().nextId + 1
+        && incoming().nextId <= 10000000;
+      allow delete: if false;
+    }
+
+    // --- Private User Account Data (Strict PII Isolation) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPrivate(incoming())
+        && ('staticId' in incoming())
+        && incoming().coins == 100
+        && incoming().xp == 0
+        && incoming().level == 1
+        && incoming().usernameSlotLimit == 1
+        && incoming().ownedUsernames.size() == 1
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && getAfter(/databases/$(database)/documents/counters/users).data.nextId == incoming().staticId + 1;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPrivate(incoming())
+        && incoming().uid == existing().uid
+        && (!('staticId' in existing()) || incoming().staticId == existing().staticId)
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            !('staticId' in existing())
+            && ('staticId' in incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['staticId', 'updatedAt'])
+            && getAfter(/databases/$(database)/documents/counters/users).data.nextId == incoming().staticId + 1
+          )
+          || incoming().diff(existing()).affectedKeys().hasOnly(['settings', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'xp', 'level', 'coins', 'solvedTopicIds', 'solvedPracticeIds', 'questState', 'updatedAt'
+          ])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'coins', 'xp', 'level', 'questState', 'updatedAt'
+          ])
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'coins', 'purchasedItemIds', 'usernameSlotLimit', 'updatedAt'
+            ])
+            && incoming().coins <= existing().coins
+            && incoming().usernameSlotLimit >= existing().usernameSlotLimit
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['ownedUsernames', 'updatedAt'])
+            && incoming().ownedUsernames.size() <= existing().usernameSlotLimit
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // --- Unique Username Registry ---
+    match /usernames/{handle} {
+      allow get: if isValidHandle(handle);
+      allow list: if false;
+      allow create: if isValidHandle(handle)
+        && isVerified()
+        && isValidUsernameClaim(incoming(), handle)
+        && incoming().claimedAt == request.time
+        && !exists(/databases/$(database)/documents/usernames/$(handle));
+      allow update: if false;
+      allow delete: if isValidHandle(handle)
+        && isVerified()
+        && existing().ownerUid == request.auth.uid;
+    }
+
+    // --- Public Profiles (Leaderboard & Search, Zero PII) ---
+    match /publicProfiles/{userId} {
+      allow get: if isValidId(userId) && (resource == null || existing().isPublic == true);
+      allow list: if resource.data.isPublic == true;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidPublicProfile(incoming())
+        && ('staticId' in incoming())
+        && incoming().eloGeneral == 1000
+        && incoming().eloMath == 1000
+        && incoming().eloPhysics == 1000
+        && incoming().peakElo == 1000
+        && incoming().wins == 0
+        && incoming().losses == 0
+        && incoming().winStreak == 0
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/usernames/$(incoming().activeUsername))
+        && incoming().staticId == getAfter(/databases/$(database)/documents/users/$(userId)).data.staticId;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidPublicProfile(incoming())
+        && incoming().uid == existing().uid
+        && (!('staticId' in existing()) || incoming().staticId == existing().staticId)
+        && incoming().isPublic == existing().isPublic
+        && incoming().updatedAt == request.time
+        && (
+          (
+            !('staticId' in existing())
+            && ('staticId' in incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['staticId', 'updatedAt'])
+            && incoming().staticId == getAfter(/databases/$(database)/documents/users/$(userId)).data.staticId
+          )
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'trackId', 'avatarId', 'customAvatarUrl', 'nameStyleId',
+            'frameId', 'bannerId', 'titleId', 'badgeId', 'updatedAt'
+          ])
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'activeUsername', 'ownedUsernames', 'updatedAt'
+            ])
+            && existsAfter(/databases/$(database)/documents/usernames/$(incoming().activeUsername))
+          )
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'topicsCompleted', 'xp', 'level', 'updatedAt'
+          ])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'eloGeneral', 'eloMath', 'eloPhysics', 'peakElo', 'peakCategory',
+            'winStreak', 'maxWinStreak', 'wins', 'losses', 'xp', 'level', 'updatedAt'
+          ])
+        );
+
+      allow delete: if false;
+
+      // Immutable Public Match Records
+      match /matches/{matchId} {
+        allow get: if isValidId(userId) && isValidId(matchId) && (resource == null || existing().isPublic == true);
+        allow list: if isValidId(userId) && resource.data.isPublic == true;
+        allow create: if isValidId(userId)
+          && isValidId(matchId)
+          && isOwner(userId)
+          && isValidMatchRecord(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
+  "appId": "app.smartera.fizmat",
+  "productName": "Smart Era",
+  "directories": {
+    "output": "release"
+  },
+  "protocols": [
+    {
+      "name": "Smart Era Auth",
+      "schemes": ["smartera"]
+    }
+  ],
+  "publish": [
+    {
+      "provider": "github",
+      "owner": "ter3zza",
+      "repo": "Smart-Era"
+    }
+  ],
+  "files": [
+    "dist/**/*",
+    "!dist/downloads/**/*",
+    "electron/**/*",
+    "public/assets/**/*",
+    "package.json"
+  ],
+  "win": {
+    "icon": "public/assets/aistudio/smart-era.ico",
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      },
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ]
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "installerIcon": "public/assets/aistudio/smart-era.ico",
+    "uninstallerIcon": "public/assets/aistudio/smart-era.ico",
+    "installerHeaderIcon": "public/assets/aistudio/smart-era.ico",
+    "artifactName": "Smart-Era-Setup-${version}.${ext}"
+  },
+  "portable": {
+    "artifactName": "Smart-Era-Portable-${version}.${ext}"
+  },
+  "mac": {
+    "icon": "public/assets/aistudio/icon_537f3e3e.png",
+    "target": ["dmg", "zip"]
+  },
+  "linux": {
+    "icon": "public/assets/aistudio/icon_537f3e3e.png",
+    "target": ["AppImage", "tar.gz"]
+  }
+}

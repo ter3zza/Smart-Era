@@ -1,0 +1,46 @@
+name: Build and Release Smart Era
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build web bundle
+        run: npm run build
+
+      - name: Build Windows Setup & Portable (.exe) and publish to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --config electron-builder.json --win --publish always
+
+      - name: Organize separate Setup and Portable artifacts
+        run: node scripts/organize-builds.mjs
+
+      - name: Upload Setup & Portable folders as workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Smart-Era-Windows-Builds
+          path: |
+            release/Setup/*.exe
+            release/Portable/*.exe
+            release/latest.yml
