@@ -43,8 +43,4 @@ jobs:
             release/Setup/*.exe
             release/Portable/*.exe
             release/latest.yml
-          name: Smart-Era-Windows-Builds
-          path: |
-            release/Setup/*.exe
-            release/Portable/*.exe
-            release/latest.yml
+ 
