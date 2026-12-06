@@ -1,7 +1,7 @@
 {
   "name": "smart-era",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.0",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -15,7 +15,8 @@
     "dist:win": "npm run build && electron-builder --config electron-builder.json --win && node scripts/organize-builds.mjs",
     "dist:win:setup": "npm run build && electron-builder --config electron-builder.json --win nsis && node scripts/organize-builds.mjs",
     "dist:win:portable": "npm run build && electron-builder --config electron-builder.json --win portable && node scripts/organize-builds.mjs",
-    "release:win": "npm run build && electron-builder --config electron-builder.json --win --publish always && node scripts/organize-builds.mjs"
+    "release:win": "npm run build && electron-builder --config electron-builder.json --win --publish always && node scripts/organize-builds.mjs",
+    "deploy:web": "npm run build && firebase deploy --only hosting"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

@@ -35,7 +35,8 @@ import {
   GITHUB_REPO_URL,
   UpdateState,
 } from '../lib/updater';
-import { AppSettings, PublicProfile, ThemeMode } from '../types/smartEra';
+import { TRACKS } from '../data/curriculum';
+import { AppSettings, PublicProfile, ThemeMode, TrackId } from '../types/smartEra';
 import { AvatarCropModal } from './AvatarCropModal';
 import {
   AvatarView,
@@ -156,12 +157,14 @@ export const SearchView: React.FC<SearchViewProps> = ({ profiles, onInspectProfi
 interface SettingsViewProps {
   settings: AppSettings;
   displayName: string;
+  trackId: TrackId;
   customAvatarUrl?: string;
   frameId?: string;
   email: string;
   staticId?: number;
   onUpdateSettings: (next: AppSettings) => Promise<void>;
   onUpdateDisplayName: (name: string) => Promise<void>;
+  onUpdateTrack: (trackId: TrackId) => Promise<void>;
   onUpdateCustomAvatar: (dataUrl: string) => Promise<void>;
   onSignOut: () => Promise<void>;
   updateState: UpdateState;
@@ -189,12 +192,14 @@ const ACCENT_PRESETS = [
 export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
   displayName,
+  trackId,
   customAvatarUrl,
   frameId = 'frame_none',
   email,
   staticId,
   onUpdateSettings,
   onUpdateDisplayName,
+  onUpdateTrack,
   onUpdateCustomAvatar,
   onSignOut,
   updateState,
@@ -639,6 +644,43 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </span>
           )}
         </form>
+
+        {/* Active Track Switcher */}
+        <div className="pt-4 border-t border-zinc-200/70 dark:border-zinc-800/80 space-y-2.5">
+          <div>
+            <div className="text-sm font-semibold">Учебный профиль</div>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              Основной профиль по умолчанию в разделе «Обучение и практика» и отображаемый профиль в анкете.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {TRACKS.map((tr) => {
+              const active = trackId === tr.id;
+              return (
+                <button
+                  key={tr.id}
+                  type="button"
+                  onClick={() => onUpdateTrack(tr.id)}
+                  className={`text-left rounded-2xl border p-3.5 transition-all cursor-pointer ${
+                    active
+                      ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-900/5 dark:bg-white/10'
+                      : 'border-zinc-200 dark:border-zinc-800 hover:bg-zinc-500/10'
+                  }`}
+                >
+                  <div className="flex items-center justify-between text-xs font-semibold">
+                    <span>{tr.name}</span>
+                    {active && (
+                      <span className="text-emerald-600 dark:text-emerald-400">Активен ✓</span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
+                    {tr.subtitle}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         <div className="pt-3 border-t border-zinc-200/70 dark:border-zinc-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="text-zinc-500 dark:text-zinc-400 flex items-center gap-2">

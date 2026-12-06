@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import {
   ArrowLeft,
   AtSign,
+  Calendar,
   Camera,
   Check,
   ChevronDown,
   ChevronUp,
   Coins,
   Edit3,
+  Flame,
   History,
   Plus,
   Sparkles,
@@ -312,6 +314,78 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
       </div>
 
+      {/* Daily Activity Streak Calendar (Own profile) */}
+      {isOwnProfile && priv && (() => {
+        const streakSet = new Set(priv.streakDays || []);
+        const todayKey = new Date().toISOString().slice(0, 10);
+        const activeToday = streakSet.has(todayKey);
+        const days28 = Array.from({ length: 28 }, (_, idx) => {
+          const offset = 27 - idx;
+          const dt = new Date();
+          dt.setUTCDate(dt.getUTCDate() - offset);
+          const key = dt.toISOString().slice(0, 10);
+          return {
+            key,
+            dayNum: dt.getUTCDate(),
+            active: streakSet.has(key),
+            isToday: offset === 0,
+          };
+        });
+
+        return (
+          <div className="se-card rounded-3xl p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-display text-lg font-semibold flex items-center gap-2">
+                  <Calendar className="w-4 h-4 opacity-70" />
+                  <span>Календарь активности (28 дней)</span>
+                </h3>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  Решайте хотя бы 1 задачу или сыграйте дуэль каждый день, чтобы получать бонус XP и монет за серию.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-mono-num font-semibold text-amber-600 dark:text-amber-300">
+                  <Flame className="w-3.5 h-3.5" />
+                  <span>Серия: {priv.currentStreak || 0} дн.</span>
+                </div>
+                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 px-3 py-1.5 text-xs font-mono-num text-zinc-600 dark:text-zinc-300">
+                  Рекорд: {priv.longestStreak || 0} дн.
+                </div>
+                <span
+                  className={`rounded-xl px-2.5 py-1.5 text-[11px] font-semibold ${
+                    activeToday
+                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                      : 'bg-zinc-500/10 text-zinc-500 dark:text-zinc-400'
+                  }`}
+                >
+                  {activeToday ? 'Сегодня отмечено ✓' : 'Сегодня ещё не отмечено'}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-7 gap-2">
+              {days28.map((d) => (
+                <div
+                  key={d.key}
+                  title={`${d.key}${d.active ? ' · Активный день' : ''}`}
+                  className={`h-10 rounded-xl border flex flex-col items-center justify-center text-xs font-mono-num transition-all ${
+                    d.active
+                      ? 'border-emerald-500/40 bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold'
+                      : d.isToday
+                        ? 'border-dashed border-zinc-400 dark:border-zinc-600 text-zinc-600 dark:text-zinc-300'
+                        : 'border-zinc-200/70 dark:border-zinc-800 bg-zinc-500/5 text-zinc-400'
+                  }`}
+                >
+                  <span>{d.dayNum}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Username Slot Manager (Own profile) */}
       {isOwnProfile && priv && (
         <div className="se-card rounded-3xl p-6 space-y-4">
@@ -506,48 +580,60 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-200/50 dark:divide-zinc-800/60">
-                {matches.map((m) => (
-                  <tr key={m.id} className="hover:bg-zinc-500/5 transition-colors">
-                    <td className="py-3 pr-4">
-                      <div className="font-medium">
-                        {m.mode === 'blitz' ? 'Блиц' : 'Полный матч'} ·{' '}
-                        {formatCategoryLabel(m.category)}
-                      </div>
-                      <div className="text-xs text-zinc-500 dark:text-zinc-400 truncate max-w-xs">
-                        {m.breakdown?.summary}
-                      </div>
-                    </td>
-                    <td className="py-3 pr-4">
-                      <div className="font-medium">{m.opponentName}</div>
-                      <div className="text-xs font-mono-num text-zinc-500 dark:text-zinc-400">
-                        @{m.opponentUsername} · {m.opponentElo} ELO
-                      </div>
-                    </td>
-                    <td className="py-3 pr-4 text-right font-mono-num font-semibold">
-                      <span className={m.won ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
-                        {m.won ? 'Победа' : 'Поражение'}
-                      </span>{' '}
-                      ({m.playerScore}:{m.opponentScore})
-                    </td>
-                    <td className="py-3 pr-4 text-right font-mono-num">
-                      {Math.round(m.accuracy)}%
-                    </td>
-                    <td className="py-3 pr-4 text-right font-mono-num font-semibold">
-                      <span className={m.eloDelta >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
-                        {m.eloDelta >= 0 ? `+${m.eloDelta}` : m.eloDelta}
-                      </span>{' '}
-                      <span className="text-xs text-zinc-400">({m.eloAfter})</span>
-                    </td>
-                    <td className="py-3 text-right text-xs font-mono-num text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
-                      {new Date(m.createdAtMs).toLocaleDateString('ru-RU', {
-                        day: '2-digit',
-                        month: '2-digit',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </td>
-                  </tr>
-                ))}
+                {matches.map((m) => {
+                  const isFriendlyMatch =
+                    m.eloDelta === 0 && Boolean(m.breakdown?.summary?.includes('без учёта ELO'));
+                  return (
+                    <tr key={m.id} className="hover:bg-zinc-500/5 transition-colors">
+                      <td className="py-3 pr-4">
+                        <div className="font-medium">
+                          {m.mode === 'blitz' ? 'Блиц' : 'Полный матч'} ·{' '}
+                          {formatCategoryLabel(m.category)}
+                        </div>
+                        <div className="text-xs text-zinc-500 dark:text-zinc-400 truncate max-w-xs">
+                          {m.breakdown?.summary}
+                        </div>
+                      </td>
+                      <td className="py-3 pr-4">
+                        <div className="font-medium">{m.opponentName}</div>
+                        <div className="text-xs font-mono-num text-zinc-500 dark:text-zinc-400">
+                          @{m.opponentUsername} · {m.opponentElo} ELO
+                        </div>
+                      </td>
+                      <td className="py-3 pr-4 text-right font-mono-num font-semibold">
+                        <span className={m.won ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
+                          {m.won ? 'Победа' : 'Поражение'}
+                        </span>{' '}
+                        ({m.playerScore}:{m.opponentScore})
+                      </td>
+                      <td className="py-3 pr-4 text-right font-mono-num">
+                        {Math.round(m.accuracy)}%
+                      </td>
+                      <td className="py-3 pr-4 text-right font-mono-num font-semibold">
+                        {isFriendlyMatch ? (
+                          <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                            Без ELO
+                          </span>
+                        ) : (
+                          <>
+                            <span className={m.eloDelta >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
+                              {m.eloDelta >= 0 ? `+${m.eloDelta}` : m.eloDelta}
+                            </span>{' '}
+                            <span className="text-xs text-zinc-400">({m.eloAfter})</span>
+                          </>
+                        )}
+                      </td>
+                      <td className="py-3 text-right text-xs font-mono-num text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                        {new Date(m.createdAtMs).toLocaleDateString('ru-RU', {
+                          day: '2-digit',
+                          month: '2-digit',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

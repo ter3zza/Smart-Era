@@ -4,36 +4,16 @@ import {
   FullProblem,
   PracticeQuestion,
 } from '../types/smartEra';
-
-function randInt(min: number, max: number): number {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
-function pick<T>(arr: T[]): T {
-  return arr[Math.floor(Math.random() * arr.length)];
-}
-
-function gcd(a: number, b: number): number {
-  let x = Math.abs(a);
-  let y = Math.abs(b);
-  while (y !== 0) {
-    const t = y;
-    y = x % y;
-    x = t;
-  }
-  return x || 1;
-}
-
-function fmtDec(val: number, digits = 2): string {
-  const rounded = Number(val.toFixed(digits));
-  return String(rounded);
-}
-
-function decAnswers(val: number, digits = 2): string[] {
-  const s = fmtDec(val, digits);
-  const comma = s.replace('.', ',');
-  return s === comma ? [s] : [s, comma];
-}
+import {
+  decAnswers,
+  fmtDec,
+  gcd,
+  pick,
+  PracticeTemplate,
+  randInt,
+} from './genHelpers';
+import { FIZMAT_OLYMPIAD_TEMPLATES } from './generatorsFizmatOlympiad';
+import { HIMBIO_TEMPLATES } from './generatorsHimbio';
 
 function makeBlitzOptions(correct: string, distractors: string[]): {
   options: string[];
@@ -72,9 +52,7 @@ function makeBlitzOptions(correct: string, distractors: string[]): {
 // 1. INFINITE PARAMETRIC PRACTICE GENERATORS (20 TASKS PER TOPIC)
 // =====================================================================
 
-type PracticeTemplate = (seq: number) => PracticeQuestion;
-
-const TOPIC_TEMPLATES: Record<string, PracticeTemplate[]> = {
+const BASE_TOPIC_TEMPLATES: Record<string, PracticeTemplate[]> = {
   // 1. Квадратные уравнения и теорема Виета
   alg_8_vieta: [
     (i) => {
@@ -1129,7 +1107,553 @@ const TOPIC_TEMPLATES: Record<string, PracticeTemplate[]> = {
       };
     },
   ],
+
+  // 19. Комбинаторика, бином Ньютона и вероятность (10 кл.)
+  alg_10_comb_prob: [
+    (i) => {
+      const n = randInt(6, 10);
+      const k = randInt(2, 3);
+      let num = 1;
+      let den = 1;
+      for (let j = 0; j < k; j++) {
+        num *= n - j;
+        den *= j + 1;
+      }
+      const ans = Math.round(num / den);
+      return {
+        id: `gen_comb_c_${i}_${Date.now()}`,
+        prompt: `Сколькими способами из $${n}$ учеников физмат-класса можно выбрать команду из $${k}$ человек на турнир?`,
+        acceptedAnswers: [String(ans)],
+        formatHint: 'Введите целое число',
+        solutionSteps: [
+          `Число сочетаний: $C_{${n}}^{${k}} = \\frac{${n}!}{${k}!\\cdot ${n - k}!} = ${ans}$.`,
+        ],
+        xpReward: 25,
+      };
+    },
+    (i) => {
+      const n = randInt(4, 6);
+      const k = randInt(2, 3);
+      const a = randInt(2, 4);
+      let c = 1;
+      for (let j = 0; j < k; j++) {
+        c = (c * (n - j)) / (j + 1);
+      }
+      const ans = Math.round(c) * Math.pow(a, k);
+      return {
+        id: `gen_comb_binom_${i}_${Date.now()}`,
+        prompt: `Найдите коэффициент при $x^{${n - k}}$ в разложении бинома $(x + ${a})^{${n}}$.`,
+        acceptedAnswers: [String(ans)],
+        formatHint: 'Введите целое число',
+        solutionSteps: [
+          `Общий член разложения: $T_{k+1} = C_{${n}}^{${k}} x^{${n - k}} \\cdot ${a}^{${k}}$.`,
+          `Коэффициент равен $${Math.round(c)} \\cdot ${Math.pow(a, k)} = ${ans}$.`,
+        ],
+        xpReward: 30,
+      };
+    },
+    (i) => {
+      const presets: [number, number, number][] = [
+        [3, 2, 0.3],
+        [4, 1, 0.6],
+        [2, 3, 0.1],
+        [6, 10, 0.125],
+        [10, 6, 0.375],
+      ];
+      const [w, b, ans] = pick(presets);
+      const tot = w + b;
+      return {
+        id: `gen_comb_prob_${i}_${Date.now()}`,
+        prompt: `В урне лежат $${w}$ белых и $${b}$ чёрных шаров. Наугад вынимают $2$ шара. Найдите вероятность того, что оба шара окажутся белыми.`,
+        acceptedAnswers: decAnswers(ans, 3),
+        formatHint: 'Введите десятичную дробь',
+        solutionSteps: [
+          `Всего способов выбрать 2 шара: $C_{${tot}}^2 = ${(tot * (tot - 1)) / 2}$, благоприятных: $C_{${w}}^2 = ${(w * (w - 1)) / 2}$.`,
+          `Искомая вероятность: $P = \\frac{${(w * (w - 1)) / 2}}{${(tot * (tot - 1)) / 2}} = ${fmtDec(ans, 3)}$.`,
+        ],
+        xpReward: 30,
+      };
+    },
+    (i) => {
+      const s = randInt(7, 13);
+      const ans = ((s - 1) * (s - 2)) / 2;
+      return {
+        id: `gen_comb_stars_${i}_${Date.now()}`,
+        isOlympiad: true,
+        prompt: `Сколько существует троек натуральных чисел $(x, y, z)$ таких, что $x + y + z = ${s}$? (Порядок слагаемых важен.)`,
+        acceptedAnswers: [String(ans)],
+        formatHint: 'Введите целое число',
+        solutionSteps: [
+          `По методу шаров и перегородок расставим $2$ перегородки в $${s - 1}$ промежутке между единицами.`,
+          `Количество решений: $C_{${s - 1}}^2 = \\frac{${s - 1}\\cdot ${s - 2}}{2} = ${ans}$.`,
+        ],
+        xpReward: 35,
+      };
+    },
+  ],
+
+  // 20. Олимпиадная алгебра и теория чисел (10–11 кл.)
+  alg_olymp_ineq_nt: [
+    (i) => {
+      const m = randInt(2, 5);
+      const n = randInt(2, 7);
+      const c = randInt(1, 3);
+      const a = c * m * m;
+      const b = c * n * n;
+      const ans = 2 * c * m * n;
+      return {
+        id: `gen_olymp_amgm_${i}_${Date.now()}`,
+        isOlympiad: true,
+        prompt: `Найдите наименьшее значение выражения $${a}x + \\frac{${b}}{x}$ при $x > 0$.`,
+        acceptedAnswers: [String(ans)],
+        formatHint: 'Введите целое число',
+        solutionSteps: [
+          `По неравенству Коши о среднем арифметическом и геометрическом ($AM \\ge GM$): $${a}x + \\frac{${b}}{x} \\ge 2\\sqrt{${a}x \\cdot \\frac{${b}}{x}} = 2\\sqrt{${a * b}} = ${ans}$.`,
+          `Равенство достигается при $${a}x = \\frac{${b}}{x} \\implies x = \\frac{${n}}{${m}} > 0$.`,
+        ],
+        xpReward: 40,
+      };
+    },
+    (i) => {
+      const p = pick([5, 7, 11, 13]);
+      const k = randInt(1, 3);
+      const r = pick([2, 3]);
+      const base = k * p + r;
+      const t = randInt(12, 35);
+      const d = randInt(1, 3);
+      const exp = t * (p - 1) + d;
+      const ans = Math.pow(r, d) % p;
+      return {
+        id: `gen_olymp_fermat_${i}_${Date.now()}`,
+        isOlympiad: true,
+        prompt: `Найдите остаток от деления числа $${base}^{${exp}}$ на $${p}$.`,
+        acceptedAnswers: [String(ans)],
+        formatHint: 'Введите целое число',
+        solutionSteps: [
+          `По малой теореме Ферма $${base}^{${p - 1}} \\equiv 1 \\pmod{${p}}$, так как $\\gcd(${base}, ${p}) = 1$.`,
+          `Разделим показатель на $${p - 1}$: $${exp} = ${t}\\cdot ${p - 1} + ${d}$. Значит, $${base}^{${exp}} \\equiv ${r}^{${d}} = ${Math.pow(r, d)} \\equiv ${ans} \\pmod{${p}}$.`,
+        ],
+        xpReward: 45,
+      };
+    },
+    (i) => {
+      const a = randInt(1, 4);
+      const b = randInt(1, 4);
+      const bigK = pick([18, 24, 30, 36, 40, 48]);
+      const c = bigK - a * b;
+      let maxSum = 0;
+      const pairs: string[] = [];
+      for (let d1 = 1; d1 <= bigK; d1++) {
+        if (bigK % d1 === 0) {
+          const x = d1 - b;
+          const y = bigK / d1 - a;
+          if (x >= 1 && y >= 1) {
+            pairs.push(`(${x}; ${y})`);
+            if (x + y > maxSum) maxSum = x + y;
+          }
+        }
+      }
+      return {
+        id: `gen_olymp_dioph_${i}_${Date.now()}`,
+        isOlympiad: true,
+        prompt: `Найдите наибольшее возможное значение суммы $x + y$ для натуральных чисел $x, y$, удовлетворяющих уравнению $xy + ${a}x + ${b}y = ${c}$.`,
+        acceptedAnswers: [String(maxSum)],
+        formatHint: 'Введите целое число',
+        solutionSteps: [
+          `Прибавим $${a * b}$ к обеим частям и разложим на множители: $(x + ${b})(y + ${a}) = ${bigK}$.`,
+          `Перебирая делители числа $${bigK}$ при $x, y \\ge 1$, получаем пары: ${pairs.join(', ')}. Максимум $x + y = ${maxSum}$.`,
+        ],
+        xpReward: 45,
+      };
+    },
+    (i) => {
+      const k = randInt(2, 8);
+      const m = randInt(3, 18);
+      return {
+        id: `gen_olymp_param_${i}_${Date.now()}`,
+        isOlympiad: true,
+        prompt: `При каком значении параметра $a$ уравнение $x^2 + ${k}|x| + a - ${m} = 0$ имеет ровно одно действительное решение?`,
+        acceptedAnswers: [String(m)],
+        formatHint: 'Введите целое число',
+        solutionSteps: [
+          `Функция $f(x) = x^2 + ${k}|x| + a - ${m}$ чётная: если $x_0 \\ne 0$ — корень, то $-x_0$ тоже корень.`,
+          `Для единственности корня необходимо $x = 0$: $a - ${m} = 0 \\implies a = ${m}$. Проверка: $x^2 + ${k}|x| = 0 \\iff x = 0$ (1 корень).`,
+        ],
+        xpReward: 40,
+      };
+    },
+  ],
+
+  // 21. Окружности и многоугольники (10 кл.)
+  geo_11_circles_poly: [
+    (i) => {
+      const presets: [number, number, number, number, number, number][] = [
+        [13, 14, 15, 21, 84, 4],
+        [10, 10, 12, 16, 48, 3],
+        [17, 25, 28, 35, 210, 6],
+        [15, 15, 24, 27, 108, 4],
+        [26, 28, 30, 42, 336, 8],
+      ];
+      const [a, b, c, p, s, r] = pick(presets);
+      return {
+        id: `gen_geopoly_inrad_${i}_${Date.now()}`,
+        prompt: `Стороны треугольника равны $${a}$, $${b}$ и $${c}$. Найдите радиус вписанной в него окружности.`,
+        acceptedAnswers: [String(r)],
+        formatHint: 'Введите целое число',
+        solutionSteps: [
+          `Полупериметр $p = \\frac{${a} + ${b} + ${c}}{2} = ${p}$. По формуле Герона $S = \\sqrt{${p}(${p}-${a})(${p}-${b})(${p}-${c})} = ${s}$.`,
+          `$r = \\frac{S}{p} = \\frac{${s}}{${p}} = ${r}$.`,
+        ],
+        xpReward: 30,
+      };
+    },
+    (i) => {
+      const presets: [number, number, number, number][] = [
+        [10, 10, 12, 6.25],
+        [15, 15, 24, 12.5],
+        [30, 30, 48, 25],
+        [20, 20, 24, 12.5],
+      ];
+      const [a, b, c, bigR] = pick(presets);
+      const s = (c / 2) * Math.sqrt(a * a - (c / 2) * (c / 2));
+      return {
+        id: `gen_geopoly_circum_${i}_${Date.now()}`,
+        prompt: `В равнобедренном треугольнике боковые стороны равны по $${a}$, а основание равно $${c}$. Найдите радиус описанной окружности.`,
+        acceptedAnswers: decAnswers(bigR, 2),
+        formatHint: 'Введите целое число или десятичную дробь',
+        solutionSteps: [
+          `Высота к основанию $h = \\sqrt{${a}^2 - ${c / 2}^2} = ${Math.sqrt(a * a - (c / 2) * (c / 2))}$, площадь $S = ${s}$.`,
+          `$R = \\frac{abc}{4S} = \\frac{${a}\\cdot ${b}\\cdot ${c}}{4\\cdot ${s}} = ${fmtDec(bigR, 2)}$.`,
+        ],
+        xpReward: 30,
+      };
+    },
+    (i) => {
+      const a = randInt(5, 14);
+      const b = randInt(6, 15);
+      const c = randInt(Math.max(4, b - a + 3), b + 12);
+      const d = a + c - b;
+      return {
+        id: `gen_geopoly_quad_${i}_${Date.now()}`,
+        prompt: `Три последовательные стороны четырёхугольника, в который можно вписать окружность, равны $${a}$, $${b}$ и $${c}$. Найдите четвёртую сторону.`,
+        acceptedAnswers: [String(d)],
+        formatHint: 'Введите целое число',
+        solutionSteps: [
+          `Для описанного четырёхугольника суммы противоположных сторон равны: $a + c = b + d$.`,
+          `$d = ${a} + ${c} - ${b} = ${d}$.`,
+        ],
+        xpReward: 20,
+      };
+    },
+    (i) => {
+      const n = pick([5, 6, 8, 9, 10, 12, 15, 18, 20, 24]);
+      const angle = 180 - 360 / n;
+      return {
+        id: `gen_geopoly_reg_${i}_${Date.now()}`,
+        prompt: `Внутренний угол правильного $n$-угольника равен $${angle}^\\circ$. Найдите количество его сторон $n$.`,
+        acceptedAnswers: [String(n)],
+        formatHint: 'Введите целое число',
+        solutionSteps: [
+          `Внешний угол равен $180^\\circ - ${angle}^\\circ = ${360 / n}^\\circ$.`,
+          `Так как сумма внешних углов выпуклого многоугольника $360^\\circ$, то $n = \\frac{360^\\circ}{${360 / n}^\\circ} = ${n}$.`,
+        ],
+        xpReward: 20,
+      };
+    },
+  ],
+
+  // 22. Олимпиадная планиметрия: Птолемей, Менелай, Эйлер (10–11 кл.)
+  geo_olymp_invariants: [
+    (i) => {
+      const presets: [number, number, number, number][] = [
+        [3, 12, 8, 10],
+        [4, 9, 8, 10],
+        [7, 16, 12, 16],
+        [6, 24, 16, 20],
+        [9, 16, 16, 20],
+      ];
+      const mult = randInt(1, 2);
+      const [a0, b0, c0, d0] = pick(presets);
+      const a = a0 * mult;
+      const b = b0 * mult;
+      const c = c0 * mult;
+      const d = d0 * mult;
+      return {
+        id: `gen_olymp_ptol_${i}_${Date.now()}`,
+        isOlympiad: true,
+        prompt: `Равнобедренная трапеция с основаниями $${a}$ и $${b}$ и боковой стороной $${c}$ вписана в окружность. Найдите длину её диагонали.`,
+        diagram: 'circle_inscribed_angle',
+        acceptedAnswers: [String(d)],
+        formatHint: 'Введите целое число',
+        solutionSteps: [
+          `Диагонали равнобедренной трапеции равны ($d_1 = d_2 = d$). По теореме Птолемея для вписанного четырёхугольника $d \\cdot d = a\\cdot b + c\\cdot c$.`,
+          `$d^2 = ${a}\\cdot ${b} + ${c}^2 = ${a * b + c * c} \\implies d = ${d}$.`,
+        ],
+        xpReward: 40,
+      };
+    },
+    (i) => {
+      const m = randInt(2, 5);
+      const k = randInt(2, 5);
+      const ab = m;
+      const ac = m * k * k;
+      const bc = ac - ab;
+      const ak = m * k;
+      return {
+        id: `gen_olymp_pow_${i}_${Date.now()}`,
+        isOlympiad: true,
+        prompt: `Из точки $A$ вне окружности проведены касательная $AK$ ($K$ — точка касания) и секущая, пересекающая окружность в точках $B$ и $C$ ($B$ лежит между $A$ и $C$). Известно, что $AB = ${ab}$, $BC = ${bc}$. Найдите $AK$.`,
+        diagram: 'circle_inscribed_angle',
+        acceptedAnswers: [String(ak)],
+        formatHint: 'Введите целое число',
+        solutionSteps: [
+          `По теореме о касательной и секущей $AK^2 = AB \\cdot AC$, где $AC = AB + BC = ${ab} + ${bc} = ${ac}$.`,
+          `$AK = \\sqrt{${ab}\\cdot ${ac}} = \\sqrt{${ab * ac}} = ${ak}$.`,
+        ],
+        xpReward: 40,
+      };
+    },
+    (i) => {
+      const presets: [number, number, number][] = [
+        [9, 4, 3],
+        [16, 6, 8],
+        [18, 8, 6],
+        [25, 8, 15],
+        [25, 12, 5],
+      ];
+      const [bigR, r, oi] = pick(presets);
+      return {
+        id: `gen_olymp_euler_${i}_${Date.now()}`,
+        isOlympiad: true,
+        prompt: `В треугольнике радиус описанной окружности $R = ${bigR}$, а радиус вписанной окружности $r = ${r}$. Найдите расстояние $OI$ между центрами описанной и вписанной окружностей.`,
+        acceptedAnswers: [String(oi)],
+        formatHint: 'Введите целое число',
+        solutionSteps: [
+          `По формуле Эйлера $OI^2 = R^2 - 2Rr$.`,
+          `$OI = \\sqrt{${bigR}^2 - 2\\cdot ${bigR}\\cdot ${r}} = \\sqrt{${bigR * bigR - 2 * bigR * r}} = ${oi}$.`,
+        ],
+        xpReward: 45,
+      };
+    },
+    (i) => {
+      let p = 3,
+        q = 1,
+        u = 2,
+        v = 1;
+      for (let attempt = 0; attempt < 20; attempt++) {
+        p = randInt(2, 4);
+        q = randInt(1, 3);
+        u = randInt(2, 4);
+        v = randInt(1, 3);
+        if (p * u > q * v) break;
+      }
+      if (p * u <= q * v) {
+        p = 3;
+        q = 1;
+        u = 2;
+        v = 1;
+      }
+      const mult = randInt(1, 3);
+      const ac = mult * (p * u - q * v);
+      const cp = mult * q * v;
+      return {
+        id: `gen_olymp_menelaus_${i}_${Date.now()}`,
+        isOlympiad: true,
+        prompt: `Прямая пересекает стороны $AB$ и $BC$ треугольника $ABC$ в точках $M$ и $K$, а продолжение стороны $AC$ за точку $C$ — в точке $P$. Известно, что $AM : MB = ${p} : ${q}$, $BK : KC = ${u} : ${v}$, а $AC = ${ac}$. Найдите длину отрезка $CP$.`,
+        acceptedAnswers: [String(cp)],
+        formatHint: 'Введите целое число',
+        solutionSteps: [
+          `По теореме Менелая $\\frac{AM}{MB}\\cdot\\frac{BK}{KC}\\cdot\\frac{CP}{PA} = 1$, откуда $\\frac{${p}}{${q}}\\cdot\\frac{${u}}{${v}}\\cdot\\frac{CP}{CP + ${ac}} = 1$.`,
+          `Получаем $\\frac{CP}{CP + ${ac}} = \\frac{${q * v}}{${p * u}} \\implies ${p * u}\\,CP = ${q * v}\\,CP + ${q * v * ac} \\implies CP = ${cp}$.`,
+        ],
+        xpReward: 45,
+      };
+    },
+  ],
+
+  // 23. Статика, моменты сил и гидростатика (10 кл.)
+  phys_10_statics_hydro: [
+    (i) => {
+      const l3 = pick([2, 4, 5]);
+      const a = randInt(1, 4);
+      const b = randInt(1, 3);
+      const m1 = l3 * a;
+      const m2 = l3 * b;
+      const l1 = randInt(2, 6);
+      const l2 = randInt(2, 5);
+      const m3 = a * l1 + b * l2;
+      return {
+        id: `gen_stat_lever_${i}_${Date.now()}`,
+        prompt: `К левому плечу невесомого рычага подвешены два груза: массой $${m1}\\text{ кг}$ на расстоянии $${l1}\\text{ м}$ от опоры и массой $${m2}\\text{ кг}$ на расстоянии $${l2}\\text{ м}$. Какой груз (в кг) нужно подвесить к правому плечу на расстоянии $${l3}\\text{ м}$ от опоры для равновесия?`,
+        acceptedAnswers: [String(m3)],
+        formatHint: 'Введите целое число (в кг)',
+        solutionSteps: [
+          `По правилу моментов $(m_1 l_1 + m_2 l_2) g = m_3 l_3 g$.`,
+          `$m_3 = \\frac{${m1}\\cdot ${l1} + ${m2}\\cdot ${l2}}{${l3}} = \\frac{${m1 * l1 + m2 * l2}}{${l3}} = ${m3}\\text{ кг}$.`,
+        ],
+        xpReward: 25,
+      };
+    },
+    (i) => {
+      const h1 = randInt(10, 40);
+      const h2 = randInt(10, 35);
+      const pressure = 100 * h1 + 80 * h2;
+      return {
+        id: `gen_hydro_layers_${i}_${Date.now()}`,
+        prompt: `В высокий сосуд налит слой воды ($\\rho_1 = 1000\\text{ кг/м}^3$) толщиной $${h1}\\text{ см}$ и поверх неё несмешивающийся слой масла ($\\rho_2 = 800\\text{ кг/м}^3$) толщиной $${h2}\\text{ см}$. Найдите гидростатическое давление на дно сосуда (в Па), $g = 10\\text{ м/с}^2$.`,
+        acceptedAnswers: [String(pressure)],
+        formatHint: 'Введите целое число (в Па)',
+        solutionSteps: [
+          `Давление складывается из давлений обоих слоёв: $p = (\\rho_1 h_1 + \\rho_2 h_2)g$.`,
+          `$p = (1000\\cdot ${fmtDec(h1 / 100, 2)} + 800\\cdot ${fmtDec(h2 / 100, 2)})\\cdot 10 = ${pressure}\\text{ Па}$.`,
+        ],
+        xpReward: 25,
+      };
+    },
+    (i) => {
+      const rhoBody = pick([250, 400, 500, 600, 750, 800, 850, 900]);
+      const percent = rhoBody / 10;
+      return {
+        id: `gen_hydro_arch_${i}_${Date.now()}`,
+        prompt: `Однородный брусок плотностью $${rhoBody}\\text{ кг/м}^3$ свободно плавает на поверхности воды ($\\rho_{\\text{в}} = 1000\\text{ кг/м}^3$). Сколько процентов объёма бруска находится под водой?`,
+        acceptedAnswers: [String(percent)],
+        formatHint: 'Введите целое число (в %)',
+        solutionSteps: [
+          `Из условия плавания $mg = F_A \\implies \\rho_{\\text{т}} V g = \\rho_{\\text{в}} V_{\\text{погр}} g$.`,
+          `Доля погружённого объёма: $\\frac{V_{\\text{погр}}}{V} = \\frac{${rhoBody}}{1000} = ${percent}\\%$.`,
+        ],
+        xpReward: 25,
+      };
+    },
+    (i) => {
+      const s1 = randInt(4, 10);
+      const k = randInt(5, 18);
+      const s2 = s1 * k;
+      const f1 = randInt(15, 75);
+      const f2 = f1 * k;
+      return {
+        id: `gen_hydro_press_${i}_${Date.now()}`,
+        prompt: `Площади поршней гидравлического пресса равны $${s1}\\text{ см}^2$ и $${s2}\\text{ см}^2$. Какая сила (в Н) действует на большой поршень, если на малый поршень давят с силой $${f1}\\text{ Н}$?`,
+        acceptedAnswers: [String(f2)],
+        formatHint: 'Введите целое число (в Н)',
+        solutionSteps: [
+          `По закону Паскаля $\\frac{F_2}{F_1} = \\frac{S_2}{S_1}$.`,
+          `$F_2 = ${f1} \\cdot \\frac{${s2}}{${s1}} = ${f2}\\text{ Н}$.`,
+        ],
+        xpReward: 20,
+      };
+    },
+  ],
+
+  // 24. Олимпиадная физика: связи, конденсаторы и мосты (11 кл.)
+  phys_olymp_mechanics_em: [
+    (i) => {
+      const presets: [number, number, number][] = [
+        [6, 1, 4],
+        [11, 1, 6],
+        [7, 2, 2],
+        [12, 2, 4],
+        [22, 2, 6],
+      ];
+      const [m1, m2, a1] = pick(presets);
+      return {
+        id: `gen_olymp_pulley_${i}_${Date.now()}`,
+        isOlympiad: true,
+        prompt: `К оси невесомого подвижного блока подвешен груз $m_1 = ${m1}\\text{ кг}$. Один конец охватывающей его невесомой нити закреплён на потолке, а второй перекинут через неподвижный блок и связан с грузом $m_2 = ${m2}\\text{ кг}$. Найдите ускорение груза $m_1$ (в м/с²), $g = 10\\text{ м/с}^2$.`,
+        acceptedAnswers: [String(a1)],
+        formatHint: 'Введите целое число (в м/с²)',
+        solutionSteps: [
+          `Кинематическая связь: при опускании оси блока $m_1$ на $a_1$ свободный груз $m_2$ поднимается с ускорением $a_2 = 2a_1$.`,
+          `Система: $m_1 g - 2T = m_1 a_1$ и $T - m_2 g = 2 m_2 a_1 \\implies a_1 = \\frac{m_1 - 2m_2}{m_1 + 4m_2}g = \\frac{${m1} - ${2 * m2}}{${m1} + ${4 * m2}}\\cdot 10 = ${a1}\\text{ м/с}^2$.`,
+        ],
+        xpReward: 45,
+      };
+    },
+    (i) => {
+      const presets: [number, number, number][] = [
+        [3, 6, 1],
+        [4, 4, 1],
+        [6, 12, 2],
+        [12, 12, 3],
+      ];
+      const [c1, c2, coeff] = pick(presets);
+      const u = pick([10, 20, 25, 30, 40]);
+      const qMicro = coeff * u * u;
+      return {
+        id: `gen_olymp_cap_${i}_${Date.now()}`,
+        isOlympiad: true,
+        prompt: `Конденсатор ёмкостью $C_1 = ${c1}\\text{ мкФ}$, заряженный до напряжения $U = ${u}\\text{ В}$, соединили параллельно с незаряженным конденсатором $C_2 = ${c2}\\text{ мкФ}$. Какое количество теплоты выделится в цепи (в мкДж)?`,
+        diagram: 'dc_circuit',
+        acceptedAnswers: [String(qMicro)],
+        formatHint: 'Введите целое число (в мкДж)',
+        solutionSteps: [
+          `По закону сохранения заряда $U_{\\text{общ}} = \\frac{C_1 U}{C_1 + C_2}$. Потеря энергии равна выделившейся теплоте:`,
+          `$Q = \\frac{C_1 U^2}{2} - \\frac{(C_1+C_2) U_{\\text{общ}}^2}{2} = \\frac{C_1 C_2 U^2}{2(C_1 + C_2)} = ${coeff}\\cdot ${u}^2 = ${qMicro}\\text{ мкДж}$.`,
+        ],
+        xpReward: 45,
+      };
+    },
+    (i) => {
+      const r = randInt(3, 14);
+      const r1 = 2 * r;
+      const r2 = 4 * r;
+      const r3 = r;
+      const r4 = 2 * r;
+      const r5 = 7 * r;
+      const ans = 2 * r;
+      return {
+        id: `gen_olymp_bridge_${i}_${Date.now()}`,
+        isOlympiad: true,
+        prompt: `В мостовой схеме между входными зажимами верхняя ветвь состоит из последовательных резисторов $R_1 = ${r1}\\text{ Ом}$ и $R_2 = ${r2}\\text{ Ом}$, нижняя ветвь — из $R_3 = ${r3}\\text{ Ом}$ и $R_4 = ${r4}\\text{ Ом}$, а диагональная перемычка между средними узлами имеет сопротивление $R_5 = ${r5}\\text{ Ом}$. Найдите общее сопротивление моста (в Ом).`,
+        diagram: 'dc_circuit',
+        acceptedAnswers: [String(ans)],
+        formatHint: 'Введите целое число (в Ом)',
+        solutionSteps: [
+          `Проверим условие баланса моста: $\\frac{R_1}{R_2} = \\frac{${r1}}{${r2}} = \\frac{1}{2}$ и $\\frac{R_3}{R_4} = \\frac{${r3}}{${r4}} = \\frac{1}{2}$.`,
+          `Потенциалы узлов равны, ток через $R_5$ не идёт. Сопротивление равно параллельному соединению ветвей $${r1 + r2}\\text{ Ом}$ и $${r3 + r4}\\text{ Ом}$: $R_{\\text{общ}} = \\frac{${6 * r}\\cdot ${3 * r}}{${9 * r}} = ${ans}\\text{ Ом}$.`,
+        ],
+        xpReward: 45,
+      };
+    },
+    (i) => {
+      const presets: [number, number, number][] = [
+        [3, 6, 200],
+        [2, 2, 100],
+        [6, 12, 400],
+        [4, 12, 300],
+      ];
+      const [m1, m2, k] = pick(presets);
+      const v0 = randInt(2, 6);
+      const xCm = 10 * v0;
+      return {
+        id: `gen_olymp_spring_${i}_${Date.now()}`,
+        isOlympiad: true,
+        prompt: `На гладком горизонтальном столе покоится брусок массы $m_2 = ${m2}\\text{ кг}$ с прикреплённой к нему лёгкой пружиной жёсткостью $k = ${k}\\text{ Н/м}$. На него налетает брусок массы $m_1 = ${m1}\\text{ кг}$ со скоростью $v_0 = ${v0}\\text{ м/с}$. Найдите максимальное сжатие пружины (в см).`,
+        acceptedAnswers: [String(xCm)],
+        formatHint: 'Введите целое число (в см)',
+        solutionSteps: [
+          `При максимальном сжатии скорости тел равны, и в энергию деформации переходит кинетическая энергия относительного движения: $\\frac{kx^2}{2} = \\frac{1}{2}\\frac{m_1 m_2}{m_1 + m_2} v_0^2$.`,
+          `Приведённая масса $\\mu = \\frac{${m1}\\cdot ${m2}}{${m1 + m2}} = ${(m1 * m2) / (m1 + m2)}\\text{ кг}$, откуда $x = ${v0}\\sqrt{\\frac{${(m1 * m2) / (m1 + m2)}}{${k}}} = ${fmtDec(xCm / 100, 2)}\\text{ м} = ${xCm}\\text{ см}$.`,
+        ],
+        xpReward: 50,
+      };
+    },
+  ],
 };
+
+const TOPIC_TEMPLATES: Record<string, PracticeTemplate[]> = {
+  ...BASE_TOPIC_TEMPLATES,
+  ...FIZMAT_OLYMPIAD_TEMPLATES,
+  ...HIMBIO_TEMPLATES,
+};
+
+export const OLYMPIAD_TOPIC_IDS: readonly string[] = [
+  'alg_olymp_ineq_nt',
+  'geo_olymp_invariants',
+  'phys_olymp_mechanics_em',
+  ...Object.keys(FIZMAT_OLYMPIAD_TEMPLATES),
+  ...Object.keys(HIMBIO_TEMPLATES).filter((id) => id.includes('_ol_')),
+];
 
 export function generatePracticeSetForTopic(
   topicId: string,
@@ -1146,6 +1670,29 @@ export function generatePracticeSetForTopic(
     const q = tpl(i + 1);
     q.id = `${topicId}_${batch}_${i + 1}`;
     out.push(q);
+  }
+  return out;
+}
+
+export function generateOlympiadPracticeSet(
+  count = 10,
+  customTopicIds?: string[]
+): { topicId: string; question: PracticeQuestion }[] {
+  const pool =
+    customTopicIds && customTopicIds.length > 0
+      ? customTopicIds.filter((id) => Boolean(TOPIC_TEMPLATES[id]))
+      : [...OLYMPIAD_TOPIC_IDS];
+  const shuffled = [...pool].sort(() => Math.random() - 0.5);
+  const out: { topicId: string; question: PracticeQuestion }[] = [];
+  const batch = `ol${Date.now().toString(36).slice(-4)}${Math.random().toString(36).slice(2, 5)}`;
+  for (let i = 0; i < count; i++) {
+    const topicId = shuffled[i % shuffled.length];
+    const templates = TOPIC_TEMPLATES[topicId] || TOPIC_TEMPLATES.alg_olymp_ineq_nt;
+    const tpl = pick(templates);
+    const q = tpl(i + 1);
+    q.id = `${topicId}_${batch}_${i + 1}`;
+    q.isOlympiad = true;
+    out.push({ topicId, question: q });
   }
   return out;
 }
@@ -1696,14 +2243,52 @@ const OLYMPIAD_BLITZ_BUILDERS: BlitzBuilder[] = [
   },
 ];
 
+function pickQuestionByElo<T extends { difficulty: 1 | 2 | 3 }>(
+  builders: (() => T)[],
+  playerElo: number
+): T {
+  const minDesiredDiff =
+    playerElo >= 1650 ? 3 : playerElo >= 1300 ? 2 : 1;
+  const maxAllowedDiff =
+    playerElo < 1050 ? 2 : 3;
+
+  // Try up to 12 draws to match desired difficulty band for player's ELO
+  let bestCandidate = pick(builders)();
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const candidate = pick(builders)();
+    if (
+      candidate.difficulty >= minDesiredDiff &&
+      candidate.difficulty <= maxAllowedDiff
+    ) {
+      return candidate;
+    }
+    if (
+      Math.abs(candidate.difficulty - minDesiredDiff) <
+      Math.abs(bestCandidate.difficulty - minDesiredDiff)
+    ) {
+      bestCandidate = candidate;
+    }
+  }
+  return bestCandidate;
+}
+
 export function generateBlitzMatchSet(
   category: EloCategory,
-  count = 10
+  count = 10,
+  playerElo = 1000
 ): BlitzQuestion[] {
+  const olympiadChance =
+    playerElo >= 1750
+      ? 0.30
+      : playerElo >= 1450
+        ? 0.18
+        : playerElo >= 1200
+          ? 0.08
+          : 0.02;
+
   const out: BlitzQuestion[] = [];
   for (let i = 0; i < count; i++) {
-    // 1% chance per Blitz question (~1 in 100 Blitz tasks!) for an Olympiad task
-    const isOlympiadRoll = Math.random() < 0.01;
+    const isOlympiadRoll = Math.random() < olympiadChance;
     if (isOlympiadRoll) {
       const olympPool =
         category === 'general'
@@ -1720,16 +2305,14 @@ export function generateBlitzMatchSet(
         : category === 'physics'
           ? false
           : i % 2 === 0;
-    const builder = useMath
-      ? pick(BLITZ_MATH_BUILDERS)
-      : pick(BLITZ_PHYSICS_BUILDERS);
-    out.push(builder());
+    const pool = useMath ? BLITZ_MATH_BUILDERS : BLITZ_PHYSICS_BUILDERS;
+    out.push(pickQuestionByElo(pool, playerElo));
   }
   return out;
 }
 
 // =====================================================================
-// 3. PARAMETRIC FULL MATCH GENERATOR (~14% OLYMPIAD CHANCE)
+// 3. PARAMETRIC FULL MATCH GENERATOR (SCALES WITH PLAYER ELO)
 // =====================================================================
 
 type FullBuilder = () => FullProblem;
@@ -1873,10 +2456,8 @@ const FULL_PHYSICS_BUILDERS: FullBuilder[] = [
   },
   () => {
     // Heat balance: water mass mW at tW, ice at 0°C melts completely and reaches tFinal
-    // 4200 * mW * (tW - tFinal) = mIce * (336000 + 4200 * tFinal)
-    // Choose mIce cleanly! Let tFinal = 10 -> 378000 = 4200 * 90. So mW*(tW - 10) = 90 * mIce
     const mIce = pick([0.5, 1, 1.5, 2]);
-    const rhsFactor = 90 * mIce; // need mW * (tW - 10) = rhsFactor
+    const rhsFactor = 90 * mIce;
     const mW = 3;
     const tW = 10 + rhsFactor / mW;
     return {
@@ -1994,9 +2575,8 @@ const OLYMPIAD_FULL_BUILDERS: FullBuilder[] = [
     };
   },
   () => {
-    // Physics Olympiad: Wheatstone bridge or symmetric cube/triangle network
+    // Physics Olympiad: symmetric cube network
     const r = pick([6, 12, 18, 24]);
-    // 12 resistors of resistance R forming a wire cube: R_diag = 5R/6
     const ans = (5 * r) / 6;
     return {
       id: `fmo_cube_${Date.now()}_${Math.random()}`,
@@ -2018,12 +2598,21 @@ const OLYMPIAD_FULL_BUILDERS: FullBuilder[] = [
 
 export function generateFullMatchSet(
   category: EloCategory,
-  count = 3
+  count = 3,
+  playerElo = 1000
 ): FullProblem[] {
+  const olympiadChance =
+    playerElo >= 1700
+      ? 0.55
+      : playerElo >= 1400
+        ? 0.35
+        : playerElo >= 1150
+          ? 0.20
+          : 0.10;
+
   const out: FullProblem[] = [];
   for (let i = 0; i < count; i++) {
-    // ~14% chance per task in Full Match (noticeably more frequent than Blitz's 1%, without cluttering)
-    if (Math.random() < 0.14) {
+    if (Math.random() < olympiadChance) {
       const olympPool =
         category === 'general'
           ? OLYMPIAD_FULL_BUILDERS
@@ -2039,10 +2628,8 @@ export function generateFullMatchSet(
         : category === 'physics'
           ? false
           : i % 2 === 0;
-    const builder = useMath
-      ? pick(FULL_MATH_BUILDERS)
-      : pick(FULL_PHYSICS_BUILDERS);
-    out.push(builder());
+    const pool = useMath ? FULL_MATH_BUILDERS : FULL_PHYSICS_BUILDERS;
+    out.push(pickQuestionByElo(pool, playerElo));
   }
   return out;
 }

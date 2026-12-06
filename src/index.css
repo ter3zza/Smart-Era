@@ -111,6 +111,19 @@ body {
   animation: slowSpin 7s linear infinite;
 }
 
+@keyframes slowSpinReverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+.animate-spin-reverse {
+  animation: slowSpinReverse 11s linear infinite;
+}
+
 @keyframes pulseAura {
   0%,
   100% {
@@ -304,6 +317,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .animate-streak-shimmer,
   .animate-spin-slow,
+  .animate-spin-reverse,
   .se-anim-aura,
   .se-anim-float,
   .se-gradient-text-anim,

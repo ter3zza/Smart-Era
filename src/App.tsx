@@ -1,6 +1,7 @@
 import React, { Component, ErrorInfo, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpCircle,
+  BookMarked,
   BookOpen,
   Coins,
   Download,
@@ -30,6 +31,7 @@ import {
   StyledNickname,
   WinStreakBadge,
 } from './components/AvatarView';
+import { FormulaReferenceModal } from './components/FormulaReferenceModal';
 import { LeaderboardView } from './components/LeaderboardView';
 import { LearningView } from './components/LearningView';
 import { ProfileView } from './components/ProfileView';
@@ -44,6 +46,7 @@ import {
   saveDisplaySettings,
 } from './lib/displaySettings';
 import { auth, googleProvider, testFirestoreConnection } from './lib/firebase';
+import { getSeasonRewardForRank } from './lib/seasons';
 import { soundEngine } from './lib/sound';
 import {
   APP_VERSION,
@@ -57,18 +60,24 @@ import {
   buyUsernameSlot,
   claimNewUsernameSlotHandle,
   claimQuestReward,
+  claimSeasonReward,
   createNewAccount,
   DEFAULT_SETTINGS,
   equipCustomization,
   fetchAllPublicProfiles,
   fetchCloudAccount,
   fetchPlayerMatches,
+  fetchSeasonResults,
   normalizeDailyQuests,
   persistLearningProgress,
   persistSettings,
   recordCompletedMatch,
+  removeMistakeItem,
   renameOwnedUsername,
+  saveMistakeItem,
+  sealPreviousSeasonIfDue,
   switchActiveUsername,
+  toggleFavoriteItem,
 } from './lib/store';
 import {
   AppSettings,
@@ -77,6 +86,8 @@ import {
   NavSection,
   PracticeQuestion,
   PublicProfile,
+  SavedPracticeItem,
+  SeasonResult,
   ShopCategory,
   TrackId,
   UserPrivate,
@@ -275,6 +286,8 @@ function SmartEraApp() {
   const [pub, setPub] = useState<PublicProfile | null>(null);
   const [myMatches, setMyMatches] = useState<MatchRecord[]>([]);
   const [allProfiles, setAllProfiles] = useState<PublicProfile[]>([]);
+  const [seasonResults, setSeasonResults] = useState<SeasonResult[]>([]);
+  const [claimingBannerSeasonId, setClaimingBannerSeasonId] = useState<string | null>(null);
 
   const [nav, setNav] = useState<NavSection>('profile');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -292,6 +305,7 @@ function SmartEraApp() {
     releaseUrl: GITHUB_RELEASES_URL,
   });
   const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
+  const [formulaModalOpen, setFormulaModalOpen] = useState(false);
 
   const activeSettings = priv?.settings || localSettings;
 
@@ -351,6 +365,13 @@ function SmartEraApp() {
             setMyMatches(data.matches);
             setPendingUser(null);
             await refreshDirectory(data.pub);
+            try {
+              await sealPreviousSeasonIfDue(fbUser.uid);
+              const results = await fetchSeasonResults();
+              setSeasonResults(results);
+            } catch {
+              // Non-blocking seasonal metadata refresh
+            }
           } else {
             setPriv(null);
             setPub(null);
@@ -388,15 +409,21 @@ function SmartEraApp() {
       }));
     });
 
-    checkGitHubUpdate()
-      .then((res) => {
-        setUpdateState((prev) => ({ ...prev, ...res }));
-      })
-      .catch(() => {
-        // Silent background check failure should not interrupt UX
-      });
+    const runCheck = () => {
+      checkGitHubUpdate()
+        .then((res) => {
+          setUpdateState((prev) => ({ ...prev, ...res }));
+        })
+        .catch(() => {
+          // Silent background check failure should not interrupt UX
+        });
+    };
+
+    runCheck();
+    const timer = window.setInterval(runCheck, 30 * 60 * 1000);
 
     return () => {
+      window.clearInterval(timer);
       if (unsub) unsub();
     };
   }, []);
@@ -602,6 +629,19 @@ function SmartEraApp() {
     [sortedDirectory]
   );
 
+  const firstUnclaimedSeason = useMemo(() => {
+    if (!priv || !pub) return null;
+    const claimed = priv.claimedSeasonIds || [];
+    for (const sr of seasonResults) {
+      if (claimed.includes(sr.seasonId)) continue;
+      const entry = sr.winners.find((w) => w.uid === pub.uid);
+      if (!entry) continue;
+      const reward = getSeasonRewardForRank(entry.rank);
+      if (reward) return { sr, entry, reward };
+    }
+    return null;
+  }, [priv, pub, seasonResults]);
+
   const handleInspectProfile = async (target: PublicProfile) => {
     if (pub && target.uid === pub.uid) {
       setInspectedProfile(null);
@@ -619,11 +659,29 @@ function SmartEraApp() {
     }
   };
 
+  const toSavedPracticeItem = (
+    topic: LearningTopic,
+    question: PracticeQuestion
+  ): SavedPracticeItem => ({
+    id: question.id,
+    topicId: topic.id,
+    topicTitle: topic.title,
+    grade: topic.grade,
+    prompt: question.prompt,
+    acceptedAnswers: [...question.acceptedAnswers],
+    formatHint: question.formatHint,
+    solutionSteps: [...question.solutionSteps],
+    xpReward: question.xpReward,
+    ...(typeof question.isOlympiad === 'boolean' ? { isOlympiad: question.isOlympiad } : {}),
+    savedAtMs: Date.now(),
+  });
+
   // Learning Handlers
   const handleSolvePractice = async (
     topic: LearningTopic,
     question: PracticeQuestion,
-    isFirstAttemptCorrect: boolean
+    isFirstAttemptCorrect: boolean,
+    fromMistakeId?: string
   ) => {
     if (!priv || !pub) return;
     const qs = normalizeDailyQuests(priv.questState);
@@ -650,10 +708,35 @@ function SmartEraApp() {
       xpGain,
       coinGain,
       solvedPracticeId: question.id,
+      clearMistakeId: fromMistakeId,
       questState: { ...qs, daily: nextDaily, consecutiveCorrectPractice: nextConsec },
     });
     setPriv(res.priv);
     setPub(res.pub);
+  };
+
+  const handleRecordMistake = async (topic: LearningTopic, question: PracticeQuestion) => {
+    if (!priv) return;
+    const nextPriv = await saveMistakeItem({
+      priv,
+      item: toSavedPracticeItem(topic, question),
+    });
+    setPriv(nextPriv);
+  };
+
+  const handleRemoveMistake = async (itemId: string) => {
+    if (!priv) return;
+    const nextPriv = await removeMistakeItem({ priv, itemId });
+    setPriv(nextPriv);
+  };
+
+  const handleToggleFavorite = async (topic: LearningTopic, question: PracticeQuestion) => {
+    if (!priv) return;
+    const nextPriv = await toggleFavoriteItem({
+      priv,
+      item: toSavedPracticeItem(topic, question),
+    });
+    setPriv(nextPriv);
   };
 
   const handleMarkTopicCompleted = async (topic: LearningTopic) => {
@@ -687,16 +770,33 @@ function SmartEraApp() {
   };
 
   // Match Completion Handler
-  const handleCompleteMatch = async (match: Omit<MatchRecord, 'id' | 'createdAtMs'>) => {
+  const handleCompleteMatch = async (
+    match: Omit<MatchRecord, 'id' | 'createdAtMs'>,
+    options?: { isFriendly?: boolean }
+  ) => {
     if (!priv || !pub) return;
     const res = await recordCompletedMatch({
       priv,
       pub,
       match,
+      isFriendly: options?.isFriendly,
     });
     setPriv(res.priv);
     setPub(res.pub);
     setMyMatches((prev) => [res.savedMatch, ...prev]);
+  };
+
+  const handleClaimSeasonReward = async (seasonResult: SeasonResult) => {
+    if (!priv || !pub) return;
+    setClaimingBannerSeasonId(seasonResult.seasonId);
+    try {
+      const res = await claimSeasonReward({ priv, pub, seasonResult });
+      setPriv(res.priv);
+      setPub(res.pub);
+      soundEngine.playReward();
+    } finally {
+      setClaimingBannerSeasonId(null);
+    }
   };
 
   // Loading Screen
@@ -814,7 +914,7 @@ function SmartEraApp() {
                       Smart Era
                     </div>
                     <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
-                      Физмат · 8–11 кл.
+                      Физмат и Химбио · 8–11 кл.
                     </div>
                   </div>
                 </div>
@@ -851,8 +951,20 @@ function SmartEraApp() {
               </nav>
             </div>
 
-            {/* Bottom Compact Discord CTA + Player Summary */}
+            {/* Bottom Compact Formula Button + Discord CTA + Player Summary */}
             <div className="pt-3 border-t border-zinc-200/70 dark:border-zinc-800/80 space-y-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setFormulaModalOpen(true);
+                  setMobileNavOpen(false);
+                }}
+                className="w-full flex items-center justify-center gap-2 rounded-2xl border border-zinc-200 dark:border-zinc-800 px-3.5 py-2 text-xs font-semibold hover:bg-zinc-500/10 transition-colors cursor-pointer"
+              >
+                <BookMarked className="w-4 h-4 shrink-0" />
+                <span>Справочник формул</span>
+              </button>
+
               <a
                 href={DISCORD_INVITE_URL}
                 target="_blank"
@@ -981,6 +1093,51 @@ function SmartEraApp() {
               </div>
             )}
 
+          {firstUnclaimedSeason && nav !== 'leaderboard' && (
+            <div className="max-w-5xl mx-auto mb-5 se-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 border border-amber-400/45 bg-amber-500/10">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-500 flex items-center justify-center shrink-0">
+                  <Trophy className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold truncate">
+                    Доступна награда за Сезон #{firstUnclaimedSeason.sr.seasonNumber} (место #
+                    {firstUnclaimedSeason.entry.rank})
+                  </div>
+                  <div className="text-[11px] text-zinc-500 dark:text-zinc-300 font-mono-num truncate">
+                    +{firstUnclaimedSeason.reward.coins.toLocaleString('ru-RU')} ◈ · +
+                    {firstUnclaimedSeason.reward.xp.toLocaleString('ru-RU')} XP
+                    {firstUnclaimedSeason.reward.badgeName
+                      ? ` · ${firstUnclaimedSeason.reward.badgeName}`
+                      : ''}
+                    {firstUnclaimedSeason.reward.specialItemName
+                      ? ` · ${firstUnclaimedSeason.reward.specialItemName}`
+                      : ''}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={claimingBannerSeasonId === firstUnclaimedSeason.sr.seasonId}
+                  onClick={() => handleClaimSeasonReward(firstUnclaimedSeason.sr)}
+                  className="rounded-xl px-3.5 py-1.5 text-xs font-bold text-zinc-950 bg-gradient-to-r from-amber-300 to-amber-500 hover:brightness-105 cursor-pointer disabled:opacity-50"
+                >
+                  {claimingBannerSeasonId === firstUnclaimedSeason.sr.seasonId
+                    ? 'Начисление...'
+                    : 'Забрать награду'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNav('leaderboard')}
+                  className="rounded-xl border border-zinc-200 dark:border-zinc-800 px-2.5 py-1.5 text-xs hover:bg-zinc-500/10 cursor-pointer"
+                >
+                  Рейтинг
+                </button>
+              </div>
+            </div>
+          )}
+
           {nav === 'profile' && (
             <ProfileView
               profile={activeProfileToShow}
@@ -1032,10 +1189,17 @@ function SmartEraApp() {
 
           {nav === 'learning' && (
             <LearningView
+              activeTrackId={pub.trackId}
               solvedTopicIds={priv.solvedTopicIds}
               solvedPracticeIds={priv.solvedPracticeIds}
+              mistakeBank={priv.mistakeBank || []}
+              favoriteBank={priv.favoriteBank || []}
               onSolvePractice={handleSolvePractice}
               onMarkTopicCompleted={handleMarkTopicCompleted}
+              onRecordMistake={handleRecordMistake}
+              onRemoveMistake={handleRemoveMistake}
+              onToggleFavorite={handleToggleFavorite}
+              onOpenFormulaSheet={() => setFormulaModalOpen(true)}
             />
           )}
 
@@ -1047,6 +1211,9 @@ function SmartEraApp() {
             <LeaderboardView
               profiles={sortedDirectory}
               currentUid={pub.uid}
+              seasonResults={seasonResults}
+              claimedSeasonIds={priv.claimedSeasonIds || []}
+              onClaimSeasonReward={handleClaimSeasonReward}
               onInspectProfile={handleInspectProfile}
             />
           )}
@@ -1110,6 +1277,7 @@ function SmartEraApp() {
             <SettingsView
               settings={activeSettings}
               displayName={pub.displayName}
+              trackId={pub.trackId}
               customAvatarUrl={pub.customAvatarUrl}
               frameId={pub.frameId}
               email={priv.email}
@@ -1126,6 +1294,13 @@ function SmartEraApp() {
                 const nextPub = await equipCustomization({
                   pub,
                   patch: { displayName: name },
+                });
+                setPub(nextPub);
+              }}
+              onUpdateTrack={async (trackId) => {
+                const nextPub = await equipCustomization({
+                  pub,
+                  patch: { trackId },
                 });
                 setPub(nextPub);
               }}
@@ -1149,6 +1324,11 @@ function SmartEraApp() {
         </main>
         </div>
       </div>
+
+      <FormulaReferenceModal
+        open={formulaModalOpen}
+        onClose={() => setFormulaModalOpen(false)}
+      />
     </div>
   );
 }

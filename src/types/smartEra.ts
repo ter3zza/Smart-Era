@@ -23,6 +23,21 @@ export interface QuestState {
   consecutiveCorrectPractice: number;
 }
 
+export interface SavedPracticeItem {
+  id: string;
+  topicId: string;
+  topicTitle: string;
+  grade: '8' | '9' | '10' | '11';
+  prompt: string;
+  acceptedAnswers: string[];
+  formatHint: string;
+  solutionSteps: string[];
+  xpReward: number;
+  isOlympiad?: boolean;
+  wrongCount?: number;
+  savedAtMs: number;
+}
+
 export interface UserPrivate {
   uid: string;
   staticId?: number;
@@ -35,6 +50,12 @@ export interface UserPrivate {
   purchasedItemIds: string[];
   solvedTopicIds: string[];
   solvedPracticeIds: string[];
+  mistakeBank?: SavedPracticeItem[];
+  favoriteBank?: SavedPracticeItem[];
+  streakDays?: string[];
+  currentStreak?: number;
+  longestStreak?: number;
+  claimedSeasonIds?: string[];
   questState: QuestState;
   settings: AppSettings;
   createdAt?: unknown;
@@ -127,6 +148,7 @@ export interface WorkedExample {
   }[];
   commonMistake: string;
   answerLatex: string;
+  isOlympiad?: boolean;
 }
 
 export interface PracticeQuestion {
@@ -140,6 +162,14 @@ export interface PracticeQuestion {
   isOlympiad?: boolean;
 }
 
+export interface TheoryBlock {
+  heading: string;
+  text: string;
+  formulasLatex: string[];
+  nuances?: string[];
+  miniExample?: string;
+}
+
 export interface LearningTopic {
   id: string;
   trackId: TrackId;
@@ -148,11 +178,8 @@ export interface LearningTopic {
   title: string;
   subtitle: string;
   diagram?: DiagramType;
-  theoryBlocks: {
-    heading: string;
-    text: string;
-    formulasLatex: string[];
-  }[];
+  isOlympiad?: boolean;
+  theoryBlocks: TheoryBlock[];
   examples: WorkedExample[];
   practice: PracticeQuestion[];
 }
@@ -201,6 +228,27 @@ export interface ShopItem {
   accentHex?: string;
   fontClass?: string;
   animated?: boolean;
+  seasonExclusive?: boolean;
+}
+
+export interface SeasonWinnerEntry {
+  uid: string;
+  rank: number;
+  displayName: string;
+  activeUsername: string;
+  peakElo: number;
+  wins: number;
+}
+
+export interface SeasonResult {
+  seasonId: string;
+  seasonNumber: number;
+  isPublic: boolean;
+  startMs: number;
+  endMs: number;
+  winners: SeasonWinnerEntry[];
+  sealedByUid: string;
+  createdAtMs?: number;
 }
 
 export interface QuestDefinition {
@@ -219,6 +267,51 @@ export interface QuestDefinition {
     | 'practice_streak'
     | 'full_wins'
     | 'reach_elo_1200';
+}
+
+export interface DuelQuestionItem {
+  id: string;
+  kind: 'blitz' | 'full';
+  subjectLabel: string;
+  title?: string;
+  prompt: string;
+  options?: string[];
+  correctIndex?: number;
+  acceptedAnswers?: string[];
+  formatHint?: string;
+  explanation: string;
+  isOlympiad?: boolean;
+}
+
+export interface DuelRoom {
+  roomCode: string;
+  hostUid: string;
+  hostName: string;
+  hostUsername: string;
+  hostElo: number;
+  hostAvatarUrl: string;
+  hostFrameId: string;
+  guestUid: string;
+  guestName: string;
+  guestUsername: string;
+  guestElo: number;
+  guestAvatarUrl: string;
+  guestFrameId: string;
+  mode: MatchMode;
+  category: EloCategory;
+  status: 'waiting' | 'active' | 'finished' | 'cancelled';
+  questions: DuelQuestionItem[];
+  hostProgress: number;
+  guestProgress: number;
+  hostScore: number;
+  guestScore: number;
+  hostAccuracy: number;
+  guestAccuracy: number;
+  hostAvgTimeSec: number;
+  guestAvgTimeSec: number;
+  hostFinished: boolean;
+  guestFinished: boolean;
+  createdAtMs?: number;
 }
 
 export type NavSection =

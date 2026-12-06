@@ -123,6 +123,7 @@ export interface AdaptiveBotProfile {
   name: string;
   username: string;
   elo: number;
+  tierLabel: string;
   accuracyProb: number;
   avgBlitzDelayMs: number;
   fullSolveProb: number;
@@ -137,11 +138,20 @@ const BOT_PERSONAS = [
   { name: 'Лев Ландау-AI', username: 'landau_bot' },
 ];
 
+export function getBotDifficultyTierLabel(elo: number): string {
+  if (elo >= 1800) return 'Гроссмейстер';
+  if (elo >= 1500) return 'Мастер';
+  if (elo >= 1250) return 'Продвинутый';
+  if (elo >= 1050) return 'Уверенный';
+  return 'Новичок';
+}
+
 export function createAdaptiveBot(playerElo: number, category: EloCategory): AdaptiveBotProfile {
   const persona = BOT_PERSONAS[Math.floor(Math.random() * BOT_PERSONAS.length)];
-  const offset = Math.round((Math.random() - 0.45) * 110);
-  const botElo = Math.max(800, playerElo + offset);
-  const normalizedSkill = clamp((botElo - 800) / 1000, 0.1, 0.95);
+  const offset = Math.round((Math.random() - 0.35) * 110);
+  const botElo = Math.max(800, Math.min(2600, playerElo + offset));
+  // Skill scales smoothly from 0 (800 ELO) to 1 (2000+ ELO)
+  const normalizedSkill = clamp((botElo - 800) / 1200, 0.05, 1);
 
   const categorySuffix =
     category === 'math' ? ' · Мат' : category === 'physics' ? ' · Физ' : '';
@@ -150,10 +160,11 @@ export function createAdaptiveBot(playerElo: number, category: EloCategory): Ada
     name: `${persona.name}${categorySuffix}`,
     username: persona.username,
     elo: botElo,
-    accuracyProb: clamp(0.45 + normalizedSkill * 0.45, 0.42, 0.92),
-    avgBlitzDelayMs: Math.round(9500 - normalizedSkill * 5200),
-    fullSolveProb: clamp(0.42 + normalizedSkill * 0.48, 0.4, 0.92),
-    fullAvgSolveSec: Math.round(280 - normalizedSkill * 165),
+    tierLabel: getBotDifficultyTierLabel(botElo),
+    accuracyProb: clamp(0.46 + normalizedSkill * 0.50, 0.44, 0.96),
+    avgBlitzDelayMs: Math.round(9200 - normalizedSkill * 6300),
+    fullSolveProb: clamp(0.42 + normalizedSkill * 0.53, 0.4, 0.95),
+    fullAvgSolveSec: Math.round(260 - normalizedSkill * 185),
   };
 }
 

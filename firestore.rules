@@ -36,6 +36,10 @@ service cloud.firestore {
       return handle is string && handle.size() >= 3 && handle.size() <= 20 && handle.matches('^[a-z0-9_]{3,20}$');
     }
 
+    function isValidRoomCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
     function isValidStringList(arr, maxLen, itemMaxSize) {
       return arr is list
         && arr.size() <= maxLen
@@ -61,7 +65,9 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'uid', 'staticId', 'email', 'coins', 'xp', 'level', 'usernameSlotLimit',
           'ownedUsernames', 'purchasedItemIds', 'solvedTopicIds',
-          'solvedPracticeIds', 'questState', 'settings', 'createdAt', 'updatedAt'
+          'solvedPracticeIds', 'mistakeBank', 'favoriteBank',
+          'streakDays', 'currentStreak', 'longestStreak',
+          'claimedSeasonIds', 'questState', 'settings', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.uid)
         && data.uid == request.auth.uid
@@ -76,6 +82,12 @@ service cloud.firestore {
         && isValidStringList(data.purchasedItemIds, 250, 64)
         && isValidStringList(data.solvedTopicIds, 500, 64)
         && isValidStringList(data.solvedPracticeIds, 2000, 64)
+        && (!('mistakeBank' in data) || (data.mistakeBank is list && data.mistakeBank.size() <= 60 && (data.mistakeBank.size() == 0 || data.mistakeBank[0] is map)))
+        && (!('favoriteBank' in data) || (data.favoriteBank is list && data.favoriteBank.size() <= 60 && (data.favoriteBank.size() == 0 || data.favoriteBank[0] is map)))
+        && (!('streakDays' in data) || isValidStringList(data.streakDays, 400, 16))
+        && (!('currentStreak' in data) || (data.currentStreak is number && data.currentStreak >= 0 && data.currentStreak <= 10000))
+        && (!('longestStreak' in data) || (data.longestStreak is number && data.longestStreak >= 0 && data.longestStreak <= 10000))
+        && (!('claimedSeasonIds' in data) || isValidStringList(data.claimedSeasonIds, 100, 64))
         && data.questState is map
         && isValidSettings(data.settings)
         && data.createdAt is timestamp
@@ -179,6 +191,76 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidDuelRoom(data) {
+      return data.keys().hasAll([
+          'roomCode', 'hostUid', 'hostName', 'hostUsername', 'hostElo', 'hostAvatarUrl', 'hostFrameId',
+          'guestUid', 'guestName', 'guestUsername', 'guestElo', 'guestAvatarUrl', 'guestFrameId',
+          'mode', 'category', 'status', 'questions',
+          'hostProgress', 'guestProgress', 'hostScore', 'guestScore',
+          'hostAccuracy', 'guestAccuracy', 'hostAvgTimeSec', 'guestAvgTimeSec',
+          'hostFinished', 'guestFinished', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'roomCode', 'hostUid', 'hostName', 'hostUsername', 'hostElo', 'hostAvatarUrl', 'hostFrameId',
+          'guestUid', 'guestName', 'guestUsername', 'guestElo', 'guestAvatarUrl', 'guestFrameId',
+          'mode', 'category', 'status', 'questions',
+          'hostProgress', 'guestProgress', 'hostScore', 'guestScore',
+          'hostAccuracy', 'guestAccuracy', 'hostAvgTimeSec', 'guestAvgTimeSec',
+          'hostFinished', 'guestFinished', 'createdAt', 'updatedAt'
+        ])
+        && isValidRoomCode(data.roomCode)
+        && isValidId(data.hostUid)
+        && data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 40
+        && isValidHandle(data.hostUsername)
+        && data.hostElo is number && data.hostElo >= 100 && data.hostElo <= 5000
+        && data.hostAvatarUrl is string && data.hostAvatarUrl.size() <= 65000
+        && data.hostFrameId is string && data.hostFrameId.size() >= 1 && data.hostFrameId.size() <= 64
+        && data.guestUid is string && data.guestUid.size() <= 128
+        && data.guestName is string && data.guestName.size() <= 40
+        && data.guestUsername is string && data.guestUsername.size() <= 20
+        && data.guestElo is number && data.guestElo >= 100 && data.guestElo <= 5000
+        && data.guestAvatarUrl is string && data.guestAvatarUrl.size() <= 65000
+        && data.guestFrameId is string && data.guestFrameId.size() >= 1 && data.guestFrameId.size() <= 64
+        && data.mode in ['blitz', 'full']
+        && data.category in ['general', 'math', 'physics']
+        && data.status in ['waiting', 'active', 'finished', 'cancelled']
+        && data.questions is list && data.questions.size() >= 1 && data.questions.size() <= 10 && data.questions[0] is map
+        && data.hostProgress is number && data.hostProgress >= 0 && data.hostProgress <= 10
+        && data.guestProgress is number && data.guestProgress >= 0 && data.guestProgress <= 10
+        && data.hostScore is number && data.hostScore >= 0 && data.hostScore <= 10
+        && data.guestScore is number && data.guestScore >= 0 && data.guestScore <= 10
+        && data.hostAccuracy is number && data.hostAccuracy >= 0 && data.hostAccuracy <= 100
+        && data.guestAccuracy is number && data.guestAccuracy >= 0 && data.guestAccuracy <= 100
+        && data.hostAvgTimeSec is number && data.hostAvgTimeSec >= 0 && data.hostAvgTimeSec <= 3600
+        && data.guestAvgTimeSec is number && data.guestAvgTimeSec >= 0 && data.guestAvgTimeSec <= 3600
+        && data.hostFinished is bool
+        && data.guestFinished is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSeasonResult(data, seasonId) {
+      return data.keys().hasAll([
+          'seasonId', 'seasonNumber', 'isPublic', 'startMs', 'endMs',
+          'winners', 'sealedByUid', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'seasonId', 'seasonNumber', 'isPublic', 'startMs', 'endMs',
+          'winners', 'sealedByUid', 'createdAt'
+        ])
+        && isValidId(data.seasonId)
+        && data.seasonId == seasonId
+        && data.seasonNumber is number && data.seasonNumber >= 1 && data.seasonNumber <= 10000
+        && data.isPublic == true
+        && data.startMs is number && data.startMs > 0
+        && data.endMs is number && data.endMs > data.startMs
+        && data.winners is list && data.winners.size() <= 100
+        && (data.winners.size() == 0 || data.winners[0] is map)
+        && isValidId(data.sealedByUid)
+        && data.sealedByUid == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
     // --- Health probe ---
     match /test/connection {
       allow get: if true;
@@ -240,12 +322,37 @@ service cloud.firestore {
             && getAfter(/databases/$(database)/documents/counters/users).data.nextId == incoming().staticId + 1
           )
           || incoming().diff(existing()).affectedKeys().hasOnly(['settings', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['mistakeBank', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['favoriteBank', 'updatedAt'])
           || incoming().diff(existing()).affectedKeys().hasOnly([
-            'xp', 'level', 'coins', 'solvedTopicIds', 'solvedPracticeIds', 'questState', 'updatedAt'
+            'xp', 'level', 'coins', 'solvedTopicIds', 'solvedPracticeIds',
+            'mistakeBank', 'streakDays', 'currentStreak', 'longestStreak', 'questState', 'updatedAt'
           ])
           || incoming().diff(existing()).affectedKeys().hasOnly([
-            'coins', 'xp', 'level', 'questState', 'updatedAt'
+            'coins', 'xp', 'level', 'streakDays', 'currentStreak', 'longestStreak', 'questState', 'updatedAt'
           ])
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'coins', 'xp', 'level', 'purchasedItemIds', 'claimedSeasonIds', 'updatedAt'
+            ])
+            && incoming().claimedSeasonIds is list
+            && incoming().claimedSeasonIds.size() >= 1
+            && (
+              (!('claimedSeasonIds' in existing()) && incoming().claimedSeasonIds.size() == 1)
+              || (
+                'claimedSeasonIds' in existing()
+                && incoming().claimedSeasonIds.size() == existing().claimedSeasonIds.size() + 1
+                && !(incoming().claimedSeasonIds[incoming().claimedSeasonIds.size() - 1] in existing().claimedSeasonIds)
+              )
+            )
+            && incoming().coins >= existing().coins
+            && incoming().coins <= existing().coins + 10000
+            && incoming().xp >= existing().xp
+            && incoming().xp <= existing().xp + 10000
+            && incoming().purchasedItemIds.size() >= existing().purchasedItemIds.size()
+            && incoming().purchasedItemIds.size() <= existing().purchasedItemIds.size() + 2
+            && exists(/databases/$(database)/documents/seasonResults/$(incoming().claimedSeasonIds[incoming().claimedSeasonIds.size() - 1]))
+          )
           || (
             incoming().diff(existing()).affectedKeys().hasOnly([
               'coins', 'purchasedItemIds', 'usernameSlotLimit', 'updatedAt'
@@ -343,6 +450,96 @@ service cloud.firestore {
           && incoming().createdAt == request.time;
         allow update, delete: if false;
       }
+    }
+
+    // --- Real-Time Invite-Code PvP Duel Rooms ---
+    match /duelRooms/{roomCode} {
+      allow get: if isValidRoomCode(roomCode) && isVerified();
+      allow list: if false;
+
+      allow create: if isValidRoomCode(roomCode)
+        && isVerified()
+        && isValidDuelRoom(incoming())
+        && incoming().roomCode == roomCode
+        && incoming().hostUid == request.auth.uid
+        && incoming().guestUid == ''
+        && incoming().status == 'waiting'
+        && incoming().hostProgress == 0
+        && incoming().guestProgress == 0
+        && incoming().hostScore == 0
+        && incoming().guestScore == 0
+        && incoming().hostFinished == false
+        && incoming().guestFinished == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidRoomCode(roomCode)
+        && isVerified()
+        && isValidDuelRoom(incoming())
+        && incoming().roomCode == existing().roomCode
+        && incoming().hostUid == existing().hostUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status in ['waiting', 'active']
+        && (
+          // Action 1: Guest joins a waiting room
+          (
+            existing().status == 'waiting'
+            && existing().guestUid == ''
+            && request.auth.uid != existing().hostUid
+            && incoming().guestUid == request.auth.uid
+            && incoming().status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'guestUid', 'guestName', 'guestUsername', 'guestElo', 'guestAvatarUrl', 'guestFrameId', 'status', 'updatedAt'
+            ])
+          )
+          // Action 2: Host cancels waiting room
+          || (
+            existing().status == 'waiting'
+            && request.auth.uid == existing().hostUid
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          // Action 3: Host updates own score/progress/finish while active
+          || (
+            existing().status == 'active'
+            && request.auth.uid == existing().hostUid
+            && (
+              incoming().status == 'active'
+              || (incoming().status == 'finished' && incoming().hostFinished == true && existing().guestFinished == true)
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'hostProgress', 'hostScore', 'hostAccuracy', 'hostAvgTimeSec', 'hostFinished', 'status', 'updatedAt'
+            ])
+          )
+          // Action 4: Guest updates own score/progress/finish while active
+          || (
+            existing().status == 'active'
+            && request.auth.uid == existing().guestUid
+            && (
+              incoming().status == 'active'
+              || (incoming().status == 'finished' && incoming().guestFinished == true && existing().hostFinished == true)
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'guestProgress', 'guestScore', 'guestAccuracy', 'guestAvgTimeSec', 'guestFinished', 'status', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // --- Immutable Biweekly Leaderboard Snapshots ---
+    match /seasonResults/{seasonId} {
+      allow get: if isValidId(seasonId) && (resource == null || existing().isPublic == true);
+      allow list: if resource.data.isPublic == true;
+      allow create: if isValidId(seasonId)
+        && isVerified()
+        && isValidSeasonResult(incoming(), seasonId)
+        && incoming().endMs <= request.time.toMillis()
+        && incoming().createdAt == request.time
+        && !exists(/databases/$(database)/documents/seasonResults/$(seasonId));
+      allow update, delete: if false;
     }
   }
 }

@@ -15,7 +15,8 @@
     {
       "provider": "github",
       "owner": "ter3zza",
-      "repo": "Smart-Era"
+      "repo": "Smart-Era",
+      "releaseType": "release"
     }
   ],
   "files": [

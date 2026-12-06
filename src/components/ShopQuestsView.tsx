@@ -339,7 +339,8 @@ export const ShopQuestsView: React.FC<ShopQuestsViewProps> = ({
                 const owned = priv.purchasedItemIds.includes(item.id);
                 const equipped = isEquipped(item.category, item.id);
                 const rarity = RARITY_STYLES[item.rarity];
-                const canAfford = priv.coins >= item.price;
+                const isSeasonExclusive = Boolean(item.seasonExclusive);
+                const canAfford = !isSeasonExclusive && priv.coins >= item.price;
 
                 return (
                   <div
@@ -400,8 +401,12 @@ export const ShopQuestsView: React.FC<ShopQuestsViewProps> = ({
                       <div>
                         <div className="flex items-center justify-between gap-2">
                           <h4 className="font-display font-bold text-sm">{item.name}</h4>
-                          <span className="font-mono-num text-xs font-bold text-amber-500">
-                            {item.price === 0 ? 'Бесплатно' : `${item.price} ◈`}
+                          <span className="font-mono-num text-xs font-bold text-amber-500 whitespace-nowrap">
+                            {isSeasonExclusive
+                              ? 'Сезонная'
+                              : item.price === 0
+                                ? 'Бесплатно'
+                                : `${item.price} ◈`}
                           </span>
                         </div>
                         <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
@@ -423,17 +428,21 @@ export const ShopQuestsView: React.FC<ShopQuestsViewProps> = ({
                       <button
                         type="button"
                         disabled={
-                          busyId === item.id || equipped || (!owned && !canAfford)
+                          busyId === item.id ||
+                          equipped ||
+                          (!owned && (isSeasonExclusive || !canAfford))
                         }
                         onClick={() => handleBuyOrEquip(item.id, item.category, item.price)}
-                        className={`flex-1 rounded-xl py-2 px-3 text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                        className={`flex-1 rounded-xl py-2 px-3 text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
                           equipped
                             ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 cursor-default'
                             : owned
-                              ? 'se-accent-btn'
-                              : canAfford
-                                ? 'text-white bg-gradient-to-r from-indigo-500 to-fuchsia-500 hover:brightness-110'
-                                : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed'
+                              ? 'se-accent-btn cursor-pointer'
+                              : isSeasonExclusive
+                                ? 'bg-amber-500/10 text-amber-600 dark:text-amber-300 border border-amber-500/25 cursor-not-allowed'
+                                : canAfford
+                                  ? 'text-white bg-gradient-to-r from-indigo-500 to-fuchsia-500 hover:brightness-110 cursor-pointer'
+                                  : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed'
                         }`}
                       >
                         {equipped ? (
@@ -443,6 +452,8 @@ export const ShopQuestsView: React.FC<ShopQuestsViewProps> = ({
                           </>
                         ) : owned ? (
                           <span>Применить</span>
+                        ) : isSeasonExclusive ? (
+                          <span>Награда 2-нед. сезона</span>
                         ) : canAfford ? (
                           <span>Купить и надеть</span>
                         ) : (

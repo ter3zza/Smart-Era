@@ -1,5 +1,9 @@
 import { LearningTopic, SubjectId, TrackId } from '../types/smartEra';
 import { generatePracticeSetForTopic } from './generators';
+import { FIZMAT_OLYMPIAD_TOPICS } from './curriculumFizmatOlympiad';
+import { HIMBIO_TOPICS } from './curriculumHimbio';
+import { THEORY_CURRICULUM_ALG_GEO } from './theoryCurriculumAlgGeo';
+import { THEORY_CURRICULUM_PHYSICS } from './theoryCurriculumPhysics';
 
 export interface TrackConfig {
   id: TrackId;
@@ -36,8 +40,8 @@ export const TRACKS: TrackConfig[] = [
   {
     id: 'himbio',
     name: 'Химбио',
-    subtitle: '8–11 классы · Химия и Биология (скоро в платформе)',
-    available: false,
+    subtitle: '8–11 классы · Химия и Биология',
+    available: true,
     subjects: [
       {
         id: 'chemistry',
@@ -53,7 +57,7 @@ export const TRACKS: TrackConfig[] = [
   },
 ];
 
-export const LEARNING_TOPICS: LearningTopic[] = [
+const BASE_LEARNING_TOPICS: LearningTopic[] = [
   // ================= ALGEBRA (6 тем) =================
   {
     id: 'alg_8_vieta',
@@ -101,6 +105,23 @@ export const LEARNING_TOPICS: LearningTopic[] = [
         ],
         commonMistake: 'Забывать проверять знак дискриминанта $D \\ge 0$ перед применением формул Виета в области действительных чисел.',
         answerLatex: '39',
+      },
+      {
+        title: 'Олимпиадный приём: понижение степени и сумма кубов корней',
+        isOlympiad: true,
+        problemLatex: '\\text{Числа } \\alpha \\text{ и } \\beta \\text{ — корни } x^2 - 5x + 2 = 0. \\text{ Найдите } \\alpha^3 + \\beta^3.',
+        steps: [
+          {
+            explanation: 'По теореме Виета $\\alpha + \\beta = 5$ и $\\alpha\\beta = 2$ ($D = 17 > 0$).',
+            formulaLatex: '\\alpha^3 + \\beta^3 = (\\alpha + \\beta)^3 - 3\\alpha\\beta(\\alpha + \\beta)',
+          },
+          {
+            explanation: 'Подставим значения и получим ответ без вычисления корней с радикалами.',
+            formulaLatex: '\\alpha^3 + \\beta^3 = 5^3 - 3\\cdot 2\\cdot 5 = 125 - 30 = 95',
+          },
+        ],
+        commonMistake: 'Пытаться подставлять иррациональные корни $\\frac{5 \\pm \\sqrt{17}}{2}$ в куб вместо симметрических многочленов.',
+        answerLatex: '95',
       },
     ],
     practice: generatePracticeSetForTopic('alg_8_vieta', 20, 'slot'),
@@ -387,6 +408,23 @@ export const LEARNING_TOPICS: LearningTopic[] = [
         commonMistake: 'Складывать длины отрезков вместо перемножения.',
         answerLatex: '6',
       },
+      {
+        title: 'Олимпиадная задача: радикальная ось и касательная к общей хорде',
+        isOlympiad: true,
+        problemLatex: '\\text{Из точки } A \\text{ проведены касательная } AK \\text{ и секущая } ABC \\text{ к окружности, причём } AB = 4, \\; BC = 5. \\text{ Найдите } AK.',
+        steps: [
+          {
+            explanation: 'Полный отрезок секущей равен $AC = AB + BC = 4 + 5 = 9$.',
+            formulaLatex: 'AK^2 = AB \\cdot AC = 4 \\cdot 9 = 36',
+          },
+          {
+            explanation: 'Извлекаем квадратный корень и получаем длину касательной.',
+            formulaLatex: 'AK = 6',
+          },
+        ],
+        commonMistake: 'Подставлять в формулу $AB \\cdot BC$ вместо $AB \\cdot AC$.',
+        answerLatex: '6',
+      },
     ],
     practice: generatePracticeSetForTopic('geo_9_circles', 20, 'slot'),
   },
@@ -562,6 +600,23 @@ export const LEARNING_TOPICS: LearningTopic[] = [
         commonMistake: 'Использовать $\\sin\\alpha$ вместо $\\cos\\alpha$ при расчёте силы реакции опоры на наклонной плоскости.',
         answerLatex: '10\\text{ Н}',
       },
+      {
+        title: 'Олимпиадная задача: система с подвижным грузом и пределом трения',
+        isOlympiad: true,
+        problemLatex: '\\text{На столе } (\\mu = 0{,}2) \\text{ лежит брусок } m_1 = 3\\text{ кг}, \\text{ связанный нитью через блок с грузом } m_2 = 1\\text{ кг}. \\text{ Найдите ускорение } a \\; (g = 10\\text{ м/с}^2).',
+        steps: [
+          {
+            explanation: 'Сравним вес свисающего груза с максимальной силой трения покоя верхнего бруска.',
+            formulaLatex: 'F_{\\text{тр,max}} = \\mu m_1 g = 0{,}2 \\cdot 3 \\cdot 10 = 6\\text{ Н} < m_2 g = 10\\text{ Н}',
+          },
+          {
+            explanation: 'Система приходит в движение; запишем второй закон Ньютона для всей связки.',
+            formulaLatex: 'a = \\frac{m_2 g - \\mu m_1 g}{m_1 + m_2} = \\frac{10 - 6}{3 + 1} = 1\\text{ м/с}^2',
+          },
+        ],
+        commonMistake: 'Делить результирующую силу только на массу одного тела вместо суммы масс $m_1 + m_2$.',
+        answerLatex: '1\\text{ м/с}^2',
+      },
     ],
     practice: generatePracticeSetForTopic('phys_10_dynamics', 20, 'slot'),
   },
@@ -663,6 +718,23 @@ export const LEARNING_TOPICS: LearningTopic[] = [
         commonMistake: 'Делить ЭДС только на внешнее сопротивление $R$, забывая про внутреннее сопротивление $r$.',
         answerLatex: '2\\text{ А}',
       },
+      {
+        title: 'Олимпиадный метод: эквипотенциальная симметрия проволочного куба',
+        isOlympiad: true,
+        problemLatex: '\\text{Резисторы по } 12\\text{ Ом образуют 12 рёбер куба. Найдите сопротивление между противоположными вершинами.}',
+        steps: [
+          {
+            explanation: 'По симметрии три ближайшие к входу вершины имеют одинаковый потенциал, и три предвыходные — тоже.',
+            formulaLatex: 'R_{\\text{куба}} = \\frac{R}{3} + \\frac{R}{6} + \\frac{R}{3} = \\frac{5}{6}R',
+          },
+          {
+            explanation: 'Подставим $R = 12\\text{ Ом}$ и получим итоговое сопротивление.',
+            formulaLatex: 'R_{\\text{куба}} = \\frac{5}{6}\\cdot 12 = 10\\text{ Ом}',
+          },
+        ],
+        commonMistake: 'Пытаться сводить 3D-схему куба к простым последовательно-параллельным соединениям без учёта симметрии потенциалов.',
+        answerLatex: '10\\text{ Ом}',
+      },
     ],
     practice: generatePracticeSetForTopic('phys_10_electricity', 20, 'slot'),
   },
@@ -700,4 +772,247 @@ export const LEARNING_TOPICS: LearningTopic[] = [
     ],
     practice: generatePracticeSetForTopic('phys_11_optics_quantum', 20, 'slot'),
   },
+
+  // ================= NEW & OLYMPIAD TOPICS (6 тем) =================
+  {
+    id: 'alg_10_comb_prob',
+    trackId: 'fizmat',
+    subject: 'algebra',
+    grade: '10',
+    title: 'Комбинаторика, бином Ньютона и вероятность',
+    subtitle: 'Сочетания, биномиальные коэффициенты, классическая вероятность и метод шаров и перегородок',
+    theoryBlocks: [
+      {
+        heading: 'Перестановки, сочетания и бином Ньютона',
+        text: 'Число сочетаний $C_n^k$ определяет количество неупорядоченных выборок из $n$ элементов по $k$. Эти же числа служат коэффициентами при раскрытии степени суммы $(x + a)^n$.',
+        formulasLatex: [
+          'C_n^k = \\frac{n!}{k!(n-k)!}, \\quad (x + a)^n = \\sum_{k=0}^{n} C_n^k x^{n-k} a^k',
+          'P(A) = \\frac{m}{N}, \\quad N_{\\text{нат. решений}}(x_1+\\dots+x_m=S) = C_{S-1}^{m-1}',
+        ],
+      },
+    ],
+    examples: [
+      {
+        title: 'Метод шаров и перегородок для целых решений',
+        isOlympiad: true,
+        problemLatex: '\\text{Сколько троек натуральных чисел } (x, y, z) \\text{ удовлетворяют уравнению } x + y + z = 10?',
+        steps: [
+          {
+            explanation: 'Представим $10$ в виде десяти единиц в ряд: между ними ровно $9$ промежутков.',
+            formulaLatex: '\\text{Выбор } 2 \\text{ перегородок делит } 10 \\text{ единиц на } 3 \\text{ положительных слагаемых.}',
+          },
+          {
+            explanation: 'Число способов выбрать $2$ перегородки из $9$ промежутков равно $C_9^2$.',
+            formulaLatex: 'C_9^2 = \\frac{9 \\cdot 8}{2} = 36',
+          },
+        ],
+        commonMistake: 'Путать натуральные решения ($x_i \\ge 1$, формула $C_{S-1}^{m-1}$) с целыми неотрицательными ($x_i \\ge 0$, формула $C_{S+m-1}^{m-1}$).',
+        answerLatex: '36',
+      },
+    ],
+    practice: generatePracticeSetForTopic('alg_10_comb_prob', 20, 'slot'),
+  },
+  {
+    id: 'alg_olymp_ineq_nt',
+    trackId: 'fizmat',
+    subject: 'algebra',
+    grade: '10',
+    isOlympiad: true,
+    title: 'Олимпиадная алгебра и теория чисел',
+    subtitle: 'Неравенство Коши (AM ≥ GM), малая теорема Ферма, диофантовы уравнения и симметрия с параметром',
+    theoryBlocks: [
+      {
+        heading: 'Классические неравенства и сравнения по модулю',
+        text: 'Олимпиадная алгебра опирается на оценку выражений через среднее геометрическое ($AM \\ge GM$), выделение множителей в целых числах и анализ чётности функции для поиска единственных корней.',
+        formulasLatex: [
+          '\\frac{u + v}{2} \\ge \\sqrt{uv} \\; (u, v > 0), \\quad a^{p-1} \\equiv 1 \\pmod{p} \\; (p \\text{ простое}, \\gcd(a,p)=1)',
+          'xy + ax + by = c \\iff (x + b)(y + a) = c + ab',
+        ],
+      },
+    ],
+    examples: [
+      {
+        title: 'Олимпиадное разложение диофантова уравнения',
+        isOlympiad: true,
+        problemLatex: '\\text{Найдите наибольшее значение } x + y \\text{ для натуральных } x, y \\text{ при } xy + 2x + 3y = 18.',
+        steps: [
+          {
+            explanation: 'Добавим к обеим частям $2\\cdot 3 = 6$ и разложим левую часть на множители.',
+            formulaLatex: '(x + 3)(y + 2) = 18 + 6 = 24',
+          },
+          {
+            explanation: 'Поскольку $x \\ge 1$ и $y \\ge 1$, то $x + 3 \\ge 4$ и $y + 2 \\ge 3$. Наибольшая сумма множителей достигается при максимально далёких делителях $(8; 3)$ или $(4; 6)$: $x+3=8, y+2=3 \\implies x=5, y=1$.',
+            formulaLatex: '\\max(x + y) = 5 + 1 = 6',
+          },
+        ],
+        commonMistake: 'Учитывать пару делителей $(24; 1)$ или $(12; 2)$, дающую $y \\le 0$ — вне множества натуральных чисел.',
+        answerLatex: '6',
+      },
+    ],
+    practice: generatePracticeSetForTopic('alg_olymp_ineq_nt', 20, 'slot'),
+  },
+  {
+    id: 'geo_11_circles_poly',
+    trackId: 'fizmat',
+    subject: 'geometry',
+    grade: '10',
+    title: 'Вписанные и описанные окружности, многоугольники',
+    subtitle: 'Формулы радиусов r = S/p и R = abc/(4S), описанные четырёхугольники и правильные n-угольники',
+    theoryBlocks: [
+      {
+        heading: 'Связь площади треугольника и радиусов окружностей',
+        text: 'Радиус вписанной окружности связывает площадь с полупериметром, а радиус описанной окружности выражается через стороны или теорему синусов. В любой описанный четырёхугольник суммы противоположных сторон равны.',
+        formulasLatex: [
+          'r = \\frac{S}{p}, \\quad R = \\frac{abc}{4S} = \\frac{a}{2\\sin\\alpha}',
+          'a + c = b + d, \\quad \\alpha_n = 180^\\circ - \\frac{360^\\circ}{n}',
+        ],
+      },
+    ],
+    examples: [
+      {
+        title: 'Вписанная и описанная окружности треугольника 13–14–15',
+        problemLatex: '\\text{Стороны треугольника равны } 13, 14, 15. \\text{ Найдите радиус вписанной окружности } r.',
+        steps: [
+          {
+            explanation: 'Вычислим полупериметр $p = \\frac{13 + 14 + 15}{2} = 21$ и площадь по формуле Герона.',
+            formulaLatex: 'S = \\sqrt{21\\cdot 8\\cdot 7\\cdot 6} = \\sqrt{7056} = 84',
+          },
+          {
+            explanation: 'Разделим площадь на полупериметр.',
+            formulaLatex: 'r = \\frac{84}{21} = 4',
+          },
+        ],
+        commonMistake: 'Делить площадь на полный периметр $2p$ вместо полупериметра $p$.',
+        answerLatex: '4',
+      },
+    ],
+    practice: generatePracticeSetForTopic('geo_11_circles_poly', 20, 'slot'),
+  },
+  {
+    id: 'geo_olymp_invariants',
+    trackId: 'fizmat',
+    subject: 'geometry',
+    grade: '10',
+    isOlympiad: true,
+    title: 'Олимпиадная планиметрия: Птолемей, Менелай, Эйлер',
+    subtitle: 'Теорема Птолемея для вписанного четырёхугольника, теорема Менелая, степень точки и формула Эйлера',
+    diagram: 'circle_inscribed_angle',
+    theoryBlocks: [
+      {
+        heading: 'Олимпиадные инварианты на плоскости',
+        text: 'Теорема Птолемея связывает стороны и диагонали любого вписанного четырёхугольника, теорема Менелая находит отношения отрезков на секущей к треугольнику, а формула Эйлера даёт точное расстояние между центрами $O$ и $I$.',
+        formulasLatex: [
+          'AC \\cdot BD = AB \\cdot CD + BC \\cdot AD, \\quad OI^2 = R^2 - 2Rr',
+          '\\frac{AM}{MB}\\cdot\\frac{BK}{KC}\\cdot\\frac{CP}{PA} = 1 \\quad (\\text{теорема Менелая})',
+        ],
+      },
+    ],
+    examples: [
+      {
+        title: 'Диагональ равнобедренной трапеции по теореме Птолемея',
+        isOlympiad: true,
+        problemLatex: '\\text{Равнобедренная трапеция с основаниями } 3 \\text{ и } 12 \\text{ и боковой стороной } 8 \\text{ вписана в окружность. Найдите диагональ.}',
+        steps: [
+          {
+            explanation: 'Диагонали равнобедренной трапеции равны ($d_1 = d_2 = d$). Применим теорему Птолемея.',
+            formulaLatex: 'd \\cdot d = 3 \\cdot 12 + 8 \\cdot 8',
+          },
+          {
+            explanation: 'Вычислим квадрат диагонали и извлечём корень.',
+            formulaLatex: 'd^2 = 36 + 64 = 100 \\implies d = 10',
+          },
+        ],
+        commonMistake: 'Путать стороны и диагонали в равенстве Птолемея или опускать высоты там, где Птолемей даёт ответ в одну строку.',
+        answerLatex: '10',
+      },
+    ],
+    practice: generatePracticeSetForTopic('geo_olymp_invariants', 20, 'slot'),
+  },
+  {
+    id: 'phys_10_statics_hydro',
+    trackId: 'fizmat',
+    subject: 'physics',
+    grade: '10',
+    title: 'Статика, моменты сил и гидростатика',
+    subtitle: 'Уравнение моментов для рычага, давление столба несмешивающихся жидкостей, закон Архимеда и Паскаля',
+    theoryBlocks: [
+      {
+        heading: 'Равновесие твёрдого тела и жидкости',
+        text: 'Твёрдое тело с осью вращения находится в равновесии, когда сумма моментов сил по часовой стрелке равна сумме моментов против часовой стрелки. Для плавающего тела сила тяжести полностью компенсируется силой Архимеда.',
+        formulasLatex: [
+          '\\sum M_{\\text{по}} = \\sum M_{\\text{против}}, \\quad M = F \\cdot l',
+          'p = \\rho g h, \\quad F_A = \\rho_{\\text{ж}} g V_{\\text{погр}}, \\quad \\frac{F_2}{F_1} = \\frac{S_2}{S_1}',
+        ],
+      },
+    ],
+    examples: [
+      {
+        title: 'Доля погружённого объёма при плавании',
+        problemLatex: '\\text{Брусок плотностью } 750\\text{ кг/м}^3 \\text{ плавает в воде } (1000\\text{ кг/м}^3). \\text{ Какая часть объёма под водой?}',
+        steps: [
+          {
+            explanation: 'Приравняем силу тяжести к выталкивающей силе Архимеда.',
+            formulaLatex: '\\rho_{\\text{т}} V g = \\rho_{\\text{в}} V_{\\text{погр}} g',
+          },
+          {
+            explanation: 'Найдём отношение погружённого объёма ко всему объёму тела.',
+            formulaLatex: '\\frac{V_{\\text{погр}}}{V} = \\frac{750}{1000} = 0{,}75 = 75\\%',
+          },
+        ],
+        commonMistake: 'Подставлять в формулу силы Архимеда весь объём тела $V$, хотя тело погружено лишь частично.',
+        answerLatex: '75\\%',
+      },
+    ],
+    practice: generatePracticeSetForTopic('phys_10_statics_hydro', 20, 'slot'),
+  },
+  {
+    id: 'phys_olymp_mechanics_em',
+    trackId: 'fizmat',
+    subject: 'physics',
+    grade: '11',
+    isOlympiad: true,
+    title: 'Олимпиадная физика: связи, конденсаторы и мосты',
+    subtitle: 'Кинематические связи в блоках, потеря энергии при соединении конденсаторов, баланс моста Уитстона и приведённая масса',
+    diagram: 'dc_circuit',
+    theoryBlocks: [
+      {
+        heading: 'Продвинутые методы олимпиадной физики',
+        text: 'В задачах со связанными блоками ускорения находятся дифференцированием длины нерастяжимой нити. При перераспределении зарядов в конденсаторах без потерь на излучение разница начальной и конечной электростатической энергии переходит в джоулево тепло.',
+        formulasLatex: [
+          'L_{\\text{нити}} = \\text{const} \\implies a_{\\text{конца}} = 2 a_{\\text{оси блока}}, \\quad \\mu = \\frac{m_1 m_2}{m_1 + m_2}',
+          'Q_{\\text{потерь}} = W_1 - W_2 = \\frac{C_1 C_2 (U_1 - U_2)^2}{2(C_1 + C_2)}, \\quad \\frac{R_1}{R_2} = \\frac{R_3}{R_4} \\implies I_{\\text{моста}} = 0',
+        ],
+      },
+    ],
+    examples: [
+      {
+        title: 'Выделение теплоты при соединении конденсаторов',
+        isOlympiad: true,
+        problemLatex: '\\text{Конденсатор } C_1 = 3\\text{ мкФ}, \\text{ заряженный до } 20\\text{ В}, \\text{ подключили к незаряженному } C_2 = 6\\text{ мкФ}. \\text{ Найдите } Q.',
+        steps: [
+          {
+            explanation: 'По закону сохранения заряда установится общее напряжение $U_{\\text{общ}} = \\frac{C_1 U}{C_1 + C_2} = \\frac{3\\cdot 20}{9} = \\frac{20}{3}\\text{ В}$.',
+            formulaLatex: 'Q = W_{\\text{нач}} - W_{\\text{кон}} = \\frac{C_1 C_2 U^2}{2(C_1 + C_2)}',
+          },
+          {
+            explanation: 'Подставим значения и найдём выделившуюся теплоту в микроджоулях.',
+            formulaLatex: 'Q = \\frac{3\\cdot 6\\cdot 20^2}{2\\cdot (3 + 6)} = 1\\cdot 400 = 400\\text{ мкДж}',
+          },
+        ],
+        commonMistake: 'Считать, что при соединении заряженного и незаряженного конденсаторов сохраняется энергия электрического поля, а не заряд.',
+        answerLatex: '400\\text{ мкДж}',
+      },
+    ],
+    practice: generatePracticeSetForTopic('phys_olymp_mechanics_em', 20, 'slot'),
+  },
+  ...FIZMAT_OLYMPIAD_TOPICS,
+  ...HIMBIO_TOPICS,
 ];
+
+export const LEARNING_TOPICS: LearningTopic[] = BASE_LEARNING_TOPICS.map((topic) => ({
+  ...topic,
+  theoryBlocks:
+    THEORY_CURRICULUM_ALG_GEO[topic.id] ||
+    THEORY_CURRICULUM_PHYSICS[topic.id] ||
+    topic.theoryBlocks,
+}));

@@ -16,6 +16,12 @@
         "purchasedItemIds": { "type": "array" },
         "solvedTopicIds": { "type": "array" },
         "solvedPracticeIds": { "type": "array" },
+        "mistakeBank": { "type": "array" },
+        "favoriteBank": { "type": "array" },
+        "streakDays": { "type": "array" },
+        "currentStreak": { "type": "number" },
+        "longestStreak": { "type": "number" },
+        "claimedSeasonIds": { "type": "array" },
         "questState": { "type": "object" },
         "settings": { "type": "object" },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -165,6 +171,98 @@
         "breakdown",
         "createdAt"
       ]
+    },
+    "DuelRoom": {
+      "title": "DuelRoom",
+      "description": "Real-time PvP invite-code duel room synced between host and guest via Firestore.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[A-Z0-9]{6}$" },
+        "hostUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "hostUsername": { "type": "string", "minLength": 3, "maxLength": 20, "pattern": "^[a-z0-9_]{3,20}$" },
+        "hostElo": { "type": "number" },
+        "hostAvatarUrl": { "type": "string", "maxLength": 65000 },
+        "hostFrameId": { "type": "string", "maxLength": 64 },
+        "guestUid": { "type": "string", "maxLength": 128 },
+        "guestName": { "type": "string", "maxLength": 40 },
+        "guestUsername": { "type": "string", "maxLength": 20 },
+        "guestElo": { "type": "number" },
+        "guestAvatarUrl": { "type": "string", "maxLength": 65000 },
+        "guestFrameId": { "type": "string", "maxLength": 64 },
+        "mode": { "type": "string", "enum": ["blitz", "full"] },
+        "category": { "type": "string", "enum": ["general", "math", "physics"] },
+        "status": { "type": "string", "enum": ["waiting", "active", "finished", "cancelled"] },
+        "questions": { "type": "array" },
+        "hostProgress": { "type": "number" },
+        "guestProgress": { "type": "number" },
+        "hostScore": { "type": "number" },
+        "guestScore": { "type": "number" },
+        "hostAccuracy": { "type": "number" },
+        "guestAccuracy": { "type": "number" },
+        "hostAvgTimeSec": { "type": "number" },
+        "guestAvgTimeSec": { "type": "number" },
+        "hostFinished": { "type": "boolean" },
+        "guestFinished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomCode",
+        "hostUid",
+        "hostName",
+        "hostUsername",
+        "hostElo",
+        "hostAvatarUrl",
+        "hostFrameId",
+        "guestUid",
+        "guestName",
+        "guestUsername",
+        "guestElo",
+        "guestAvatarUrl",
+        "guestFrameId",
+        "mode",
+        "category",
+        "status",
+        "questions",
+        "hostProgress",
+        "guestProgress",
+        "hostScore",
+        "guestScore",
+        "hostAccuracy",
+        "guestAccuracy",
+        "hostAvgTimeSec",
+        "guestAvgTimeSec",
+        "hostFinished",
+        "guestFinished",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SeasonResult": {
+      "title": "SeasonResult",
+      "description": "Immutable 2-week leaderboard snapshot and winner rankings for seasonal reward claims.",
+      "type": "object",
+      "properties": {
+        "seasonId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seasonNumber": { "type": "number" },
+        "isPublic": { "type": "boolean" },
+        "startMs": { "type": "number" },
+        "endMs": { "type": "number" },
+        "winners": { "type": "array" },
+        "sealedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "seasonId",
+        "seasonNumber",
+        "isPublic",
+        "startMs",
+        "endMs",
+        "winners",
+        "sealedByUid",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -187,6 +285,14 @@
     "/usernames/{handle}": {
       "schema": { "$ref": "#/entities/UsernameClaim" },
       "description": "Global unique username handle registry for collision-free @username claims."
+    },
+    "/duelRooms/{roomCode}": {
+      "schema": { "$ref": "#/entities/DuelRoom" },
+      "description": "Real-time PvP duel rooms joined by 6-character invite code."
+    },
+    "/seasonResults/{seasonId}": {
+      "schema": { "$ref": "#/entities/SeasonResult" },
+      "description": "Immutable biweekly leaderboard snapshots for claiming seasonal rewards."
     }
   }
 }

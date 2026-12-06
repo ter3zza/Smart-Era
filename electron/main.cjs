@@ -273,13 +273,18 @@ async function checkViaGitHubApi() {
     sendUpdateStatus(res);
     return res;
   }
+  const isPortable = Boolean(process.env.PORTABLE_EXECUTABLE_FILE);
   const latestVersion = String(data.tag_name || data.name || '').replace(/^v/i, '');
   const assets = Array.isArray(data.assets) ? data.assets : [];
-  const preferred =
-    assets.find((a) => /setup.*\.exe$/i.test(a.name)) ||
-    assets.find((a) => /portable.*\.exe$/i.test(a.name)) ||
-    assets.find((a) => /\.exe$/i.test(a.name)) ||
-    assets.find((a) => /\.zip$/i.test(a.name));
+  const preferred = isPortable
+    ? assets.find((a) => /portable.*\.exe$/i.test(a.name)) ||
+      assets.find((a) => /setup.*\.exe$/i.test(a.name)) ||
+      assets.find((a) => /\.exe$/i.test(a.name)) ||
+      assets.find((a) => /\.zip$/i.test(a.name))
+    : assets.find((a) => /setup.*\.exe$/i.test(a.name)) ||
+      assets.find((a) => /portable.*\.exe$/i.test(a.name)) ||
+      assets.find((a) => /\.exe$/i.test(a.name)) ||
+      assets.find((a) => /\.zip$/i.test(a.name));
 
   if (latestVersion && compareSemver(latestVersion, app.getVersion()) > 0) {
     const res = {
@@ -549,7 +554,8 @@ ipcMain.handle('smart-era:google-auth-cancel', async () => {
 ipcMain.handle('smart-era:check-updates', async () => {
   downloadedManualPath = null;
   useNativeUpdater = false;
-  if (app.isPackaged) {
+  const isPortable = Boolean(process.env.PORTABLE_EXECUTABLE_FILE);
+  if (app.isPackaged && !isPortable) {
     try {
       const result = await autoUpdater.checkForUpdates();
       if (result && result.updateInfo) {
@@ -564,7 +570,7 @@ ipcMain.handle('smart-era:check-updates', async () => {
         };
       }
     } catch {
-      // Fallback to GitHub Releases REST API when latest.yml is absent or running portable
+      // Fallback to GitHub Releases REST API when latest.yml is absent
     }
   }
   try {

@@ -2,14 +2,21 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Bot,
+  Check,
   CheckCircle2,
   Clock,
   Coins,
+  Copy,
   FastForward,
+  KeyRound,
+  Loader2,
   Play,
+  SkipForward,
   Swords,
   Timer,
   Trophy,
+  Users,
+  X,
   Zap,
 } from 'lucide-react';
 import {
@@ -23,23 +30,36 @@ import {
   createAdaptiveBot,
   EloComputationResult,
   formatCategoryLabel,
+  getBotDifficultyTierLabel,
 } from '../lib/elo';
 import { soundEngine } from '../lib/sound';
 import {
+  cancelDuelRoom,
+  createDuelRoom,
+  joinDuelRoom,
+  subscribeDuelRoom,
+  updateDuelParticipantProgress,
+} from '../lib/store';
+import {
   BlitzQuestion,
+  DuelQuestionItem,
+  DuelRoom,
   EloCategory,
   FullProblem,
   MatchMode,
   MatchRecord,
   PublicProfile,
 } from '../types/smartEra';
-import { WinStreakBadge } from './AvatarView';
+import { AvatarView, WinStreakBadge } from './AvatarView';
 import { DiagramView } from './DiagramView';
 import { MathText } from './MathText';
 
 interface ArenaViewProps {
   profile: PublicProfile;
-  onCompleteMatch: (match: Omit<MatchRecord, 'id' | 'createdAtMs'>) => Promise<void>;
+  onCompleteMatch: (
+    match: Omit<MatchRecord, 'id' | 'createdAtMs'>,
+    options?: { isFriendly?: boolean }
+  ) => Promise<void>;
 }
 
 function formatClock(sec: number): string {
@@ -66,13 +86,34 @@ interface PostMatchState {
   coinsEarned: number;
   xpEarned: number;
   newStreak: number;
+  isFriendly?: boolean;
 }
 
 export const ArenaView: React.FC<ArenaViewProps> = ({ profile, onCompleteMatch }) => {
   const [selectedCategory, setSelectedCategory] = useState<EloCategory>('general');
-  const [stage, setStage] = useState<'lobby' | 'blitz' | 'full' | 'summary'>('lobby');
+  const [stage, setStage] = useState<'lobby' | 'blitz' | 'full' | 'pvp' | 'summary'>('lobby');
   const [bot, setBot] = useState<AdaptiveBotProfile | null>(null);
   const [postMatch, setPostMatch] = useState<PostMatchState | null>(null);
+
+  // --- ONLINE PVP DUEL STATE ---
+  const [pvpMode, setPvpMode] = useState<MatchMode>('blitz');
+  const [joinCodeInput, setJoinCodeInput] = useState('');
+  const [pvpBusy, setPvpBusy] = useState(false);
+  const [pvpError, setPvpError] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [activeRoomCode, setActiveRoomCode] = useState<string | null>(null);
+  const [duelRoom, setDuelRoom] = useState<DuelRoom | null>(null);
+  const [pvpIdx, setPvpIdx] = useState(0);
+  const [pvpMyScore, setPvpMyScore] = useState(0);
+  const [pvpMyFinished, setPvpMyFinished] = useState(false);
+  const [pvpTimes, setPvpTimes] = useState<number[]>([]);
+  const [pvpWrongAttempts, setPvpWrongAttempts] = useState(0);
+  const [pvpChosenIdx, setPvpChosenIdx] = useState<number | null>(null);
+  const [pvpFullInput, setPvpFullInput] = useState('');
+  const [pvpFullFeedback, setPvpFullFeedback] = useState<string | null>(null);
+  const [pvpQuestionStartMs, setPvpQuestionStartMs] = useState(0);
+  const pvpSettledRoomRef = useRef<string | null>(null);
+  const pvpAdvanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // --- BLITZ STATE (10 questions) ---
   const [blitzQuestions, setBlitzQuestions] = useState<BlitzQuestion[]>([]);
@@ -112,10 +153,313 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ profile, onCompleteMatch }
     return profile.eloGeneral;
   }, [profile, selectedCategory]);
 
+  const getEloForCategory = (cat: EloCategory): number => {
+    if (cat === 'math') return profile.eloMath;
+    if (cat === 'physics') return profile.eloPhysics;
+    return profile.eloGeneral;
+  };
+
+  const resetPvpMatchState = () => {
+    if (pvpAdvanceTimerRef.current) {
+      clearTimeout(pvpAdvanceTimerRef.current);
+      pvpAdvanceTimerRef.current = null;
+    }
+    setPvpIdx(0);
+    setPvpMyScore(0);
+    setPvpMyFinished(false);
+    setPvpTimes([]);
+    setPvpWrongAttempts(0);
+    setPvpChosenIdx(null);
+    setPvpFullInput('');
+    setPvpFullFeedback(null);
+    setPvpQuestionStartMs(Date.now());
+  };
+
+  // Subscribe to real-time DuelRoom updates
+  useEffect(() => {
+    if (!activeRoomCode) return;
+    const unsub = subscribeDuelRoom(
+      activeRoomCode,
+      (room) => {
+        if (!room) {
+          setDuelRoom(null);
+          setActiveRoomCode(null);
+          setPvpError('Комната была удалена или не найдена.');
+          setStage('lobby');
+          return;
+        }
+        setDuelRoom(room);
+        if (room.status === 'cancelled') {
+          setActiveRoomCode(null);
+          setDuelRoom(null);
+          setStage('lobby');
+          return;
+        }
+        if (room.status === 'active') {
+          setStage((prev) => {
+            if (prev === 'lobby') {
+              resetPvpMatchState();
+              return 'pvp';
+            }
+            return prev;
+          });
+        }
+      },
+      (err) => {
+        setPvpError(err.message);
+      }
+    );
+    return () => unsub();
+  }, [activeRoomCode]);
+
+  // Settle PvP match once both participants finish
+  useEffect(() => {
+    if (stage !== 'pvp' || !duelRoom || duelRoom.status !== 'finished') return;
+    if (pvpSettledRoomRef.current === duelRoom.roomCode) return;
+    pvpSettledRoomRef.current = duelRoom.roomCode;
+
+    const isHost = duelRoom.hostUid === profile.uid;
+    const myScore = isHost ? duelRoom.hostScore : duelRoom.guestScore;
+    const oppScore = isHost ? duelRoom.guestScore : duelRoom.hostScore;
+    const myAcc = isHost ? duelRoom.hostAccuracy : duelRoom.guestAccuracy;
+    const myAvgTime = isHost ? duelRoom.hostAvgTimeSec : duelRoom.guestAvgTimeSec;
+    const oppName = isHost ? duelRoom.guestName : duelRoom.hostName;
+    const oppUsername = isHost ? duelRoom.guestUsername : duelRoom.hostUsername;
+    const oppElo = isHost ? duelRoom.guestElo : duelRoom.hostElo;
+
+    const won = myScore > oppScore;
+    const baseElo = getEloForCategory(duelRoom.category);
+
+    const eloResult: EloComputationResult = {
+      eloBefore: baseElo,
+      eloAfter: baseElo,
+      delta: 0,
+      breakdown: {
+        baseDelta: 0,
+        accuracyBonus: 0,
+        speedBonus: 0,
+        mercyAdjustment: 0,
+        mercyApplied: false,
+        summary: 'Дружеская дуэль (без учёта ELO)',
+      },
+    };
+
+    const newStreak = profile.winStreak;
+    const rewards = computeMatchRewards({
+      mode: duelRoom.mode,
+      won,
+      accuracy: myAcc / 100,
+      newWinStreak: newStreak,
+    });
+
+    if (won) soundEngine.playVictory();
+
+    const finishAsync = async () => {
+      await onCompleteMatch(
+        {
+          ownerUid: profile.uid,
+          isPublic: true,
+          mode: duelRoom.mode,
+          category: duelRoom.category,
+          opponentName: oppName || 'Соперник',
+          opponentUsername: oppUsername || 'friend',
+          opponentElo: oppElo,
+          playerScore: myScore,
+          opponentScore: oppScore,
+          accuracy: Math.round(myAcc),
+          avgTimeSec: Math.round(myAvgTime * 10) / 10,
+          won,
+          eloBefore: eloResult.eloBefore,
+          eloAfter: eloResult.eloAfter,
+          eloDelta: 0,
+          coinsEarned: rewards.coinsEarned,
+          xpEarned: rewards.xpEarned,
+          breakdown: eloResult.breakdown,
+        },
+        { isFriendly: true }
+      );
+
+      setPostMatch({
+        mode: duelRoom.mode,
+        category: duelRoom.category,
+        bot: {
+          name: oppName || 'Соперник',
+          username: oppUsername || 'friend',
+          elo: oppElo,
+          tierLabel: getBotDifficultyTierLabel(oppElo),
+          accuracyProb: 0.7,
+          avgBlitzDelayMs: 4000,
+          fullSolveProb: 0.7,
+          fullAvgSolveSec: 120,
+        },
+        playerScore: myScore,
+        botScore: oppScore,
+        accuracy: Math.round(myAcc),
+        avgTimeSec: Math.round(myAvgTime),
+        won,
+        eloResult,
+        coinsEarned: rewards.coinsEarned,
+        xpEarned: rewards.xpEarned,
+        newStreak,
+        isFriendly: true,
+      });
+      setActiveRoomCode(null);
+      setDuelRoom(null);
+      setStage('summary');
+    };
+
+    void finishAsync();
+  }, [stage, duelRoom, profile.uid, profile.winStreak]);
+
+  const handleCreatePvpRoom = async () => {
+    setPvpError(null);
+    setPvpBusy(true);
+    try {
+      const questions: DuelQuestionItem[] =
+        pvpMode === 'blitz'
+          ? generateBlitzMatchSet(selectedCategory, 10, currentCategoryElo).map((bq) => ({
+              id: bq.id,
+              kind: 'blitz',
+              subjectLabel: bq.subjectLabel,
+              prompt: bq.prompt,
+              options: bq.options,
+              correctIndex: bq.correctIndex,
+              explanation: bq.explanation,
+              ...(typeof bq.isOlympiad === 'boolean' ? { isOlympiad: bq.isOlympiad } : {}),
+            }))
+          : generateFullMatchSet(selectedCategory, 3, currentCategoryElo).map((fp) => ({
+              id: fp.id,
+              kind: 'full',
+              subjectLabel: fp.subjectLabel,
+              title: fp.title,
+              prompt: fp.prompt,
+              acceptedAnswers: fp.acceptedAnswers,
+              formatHint: fp.formatHint,
+              explanation: fp.solutionSummary,
+              ...(typeof fp.isOlympiad === 'boolean' ? { isOlympiad: fp.isOlympiad } : {}),
+            }));
+
+      pvpSettledRoomRef.current = null;
+      const room = await createDuelRoom({
+        pub: profile,
+        elo: currentCategoryElo,
+        mode: pvpMode,
+        category: selectedCategory,
+        questions,
+      });
+      setDuelRoom(room);
+      setActiveRoomCode(room.roomCode);
+    } catch (err) {
+      setPvpError(err instanceof Error ? err.message : 'Не удалось создать комнату');
+    } finally {
+      setPvpBusy(false);
+    }
+  };
+
+  const handleJoinPvpRoom = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPvpError(null);
+    setPvpBusy(true);
+    try {
+      const cleanCode = joinCodeInput.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const joined = await joinDuelRoom({
+        roomCode: cleanCode,
+        pub: profile,
+        elo: getEloForCategory(selectedCategory),
+      });
+      pvpSettledRoomRef.current = null;
+      setDuelRoom(joined);
+      setActiveRoomCode(joined.roomCode);
+      resetPvpMatchState();
+      setStage('pvp');
+    } catch (err) {
+      setPvpError(err instanceof Error ? err.message : 'Не удалось войти в комнату');
+    } finally {
+      setPvpBusy(false);
+    }
+  };
+
+  const handleCancelWaitingRoom = async () => {
+    if (!duelRoom) return;
+    const code = duelRoom.roomCode;
+    setActiveRoomCode(null);
+    setDuelRoom(null);
+    await cancelDuelRoom(code);
+  };
+
+  const submitPvpStep = async (isCorrect: boolean) => {
+    if (!duelRoom || pvpMyFinished) return;
+    const role: 'host' | 'guest' = duelRoom.hostUid === profile.uid ? 'host' : 'guest';
+    const total = duelRoom.questions.length;
+    const elapsedSec = Math.max(0.8, (Date.now() - pvpQuestionStartMs) / 1000);
+    const nextTimes = [...pvpTimes, elapsedSec];
+    const nextScore = pvpMyScore + (isCorrect ? 1 : 0);
+    const nextProgress = pvpIdx + 1;
+    const isFinished = nextProgress >= total;
+    const avgTime = nextTimes.reduce((a, b) => a + b, 0) / nextTimes.length;
+    const denom = duelRoom.mode === 'blitz' ? nextProgress : nextProgress + pvpWrongAttempts;
+    const accuracy = Math.round((nextScore / Math.max(1, denom)) * 100);
+
+    setPvpTimes(nextTimes);
+    setPvpMyScore(nextScore);
+
+    await updateDuelParticipantProgress({
+      roomCode: duelRoom.roomCode,
+      role,
+      progress: nextProgress,
+      score: nextScore,
+      accuracy,
+      avgTimeSec: avgTime,
+      finished: isFinished,
+    });
+
+    if (isFinished) {
+      setPvpMyFinished(true);
+    } else {
+      setPvpIdx(nextProgress);
+      setPvpChosenIdx(null);
+      setPvpFullInput('');
+      setPvpFullFeedback(null);
+      setPvpQuestionStartMs(Date.now());
+    }
+  };
+
+  const handlePvpBlitzAnswer = (optIdx: number) => {
+    if (!duelRoom || pvpChosenIdx !== null || pvpMyFinished) return;
+    const q = duelRoom.questions[pvpIdx];
+    const isCorrect = optIdx === q.correctIndex;
+    setPvpChosenIdx(optIdx);
+    if (isCorrect) {
+      soundEngine.playCorrect();
+    } else {
+      soundEngine.playWrong();
+    }
+    pvpAdvanceTimerRef.current = setTimeout(() => {
+      void submitPvpStep(isCorrect);
+    }, isCorrect ? 950 : 2100);
+  };
+
+  const handlePvpFullSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!duelRoom || pvpMyFinished) return;
+    const q = duelRoom.questions[pvpIdx];
+    const norm = normalizeExpr(pvpFullInput);
+    if (!norm) return;
+    const ok = (q.acceptedAnswers || []).some((ans) => normalizeExpr(ans) === norm);
+    if (ok) {
+      soundEngine.playCorrect();
+      void submitPvpStep(true);
+    } else {
+      soundEngine.playWrong();
+      setPvpWrongAttempts((w) => w + 1);
+      setPvpFullFeedback('Ответ неверный. Попробуйте ещё раз или пропустите задачу.');
+    }
+  };
+
   // Start Blitz Match
   const startBlitz = () => {
     if (blitzAdvanceRef.current) clearTimeout(blitzAdvanceRef.current);
-    const questions10 = generateBlitzMatchSet(selectedCategory, 10);
+    const questions10 = generateBlitzMatchSet(selectedCategory, 10, currentCategoryElo);
     const adaptiveBot = createAdaptiveBot(currentCategoryElo, selectedCategory);
 
     setBot(adaptiveBot);
@@ -135,7 +479,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ profile, onCompleteMatch }
   useEffect(() => {
     if (stage !== 'blitz' || !bot || blitzChosenIdx !== null) return;
     setBlitzBotAnswered('pending');
-    const delay = Math.max(2200, bot.avgBlitzDelayMs + (Math.random() - 0.5) * 2800);
+    const delay = Math.max(1800, bot.avgBlitzDelayMs + (Math.random() - 0.5) * 2000);
     const timer = setTimeout(() => {
       const botOk = Math.random() < bot.accuracyProb;
       setBlitzBotAnswered(botOk ? 'correct' : 'wrong');
@@ -170,7 +514,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ profile, onCompleteMatch }
     // If bot hasn't answered yet, resolve its turn immediately on transition
     let finalBotScore = blitzBotScore;
     if (blitzBotAnswered === 'pending') {
-      const botOk = Math.random() < bot.accuracyProb * 0.85;
+      const botOk = Math.random() < bot.accuracyProb;
       if (botOk) finalBotScore += 1;
       setBlitzBotAnswered(botOk ? 'correct' : 'wrong');
       setBlitzBotScore(finalBotScore);
@@ -280,7 +624,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ profile, onCompleteMatch }
   };
 
   const startFullMatch = () => {
-    const problems3 = generateFullMatchSet(selectedCategory, 3);
+    const problems3 = generateFullMatchSet(selectedCategory, 3, currentCategoryElo);
     const adaptiveBot = createAdaptiveBot(currentCategoryElo, selectedCategory);
 
     setBot(adaptiveBot);
@@ -474,8 +818,12 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ profile, onCompleteMatch }
 
         {/* Category Selector (Math / Physics / General) */}
         <div className="se-card rounded-3xl p-6 space-y-3">
-          <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-            Категория рейтинга ELO
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-zinc-500 dark:text-zinc-400">
+            <span>Категория рейтинга ELO</span>
+            <span>
+              Сложность бота для <strong className="font-mono-num text-zinc-800 dark:text-zinc-200">{currentCategoryElo} ELO</strong>:{' '}
+              <strong className="text-zinc-900 dark:text-zinc-100">{getBotDifficultyTierLabel(currentCategoryElo)}</strong>
+            </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {(
@@ -579,6 +927,326 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ profile, onCompleteMatch }
             </button>
           </div>
         </div>
+
+        {/* Real-Time Online Friend Duel by Invite Code */}
+        <div className="se-card rounded-3xl p-6 space-y-5 border border-sky-500/25">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-display text-lg font-bold flex items-center gap-2">
+                <Users className="w-5 h-5 text-sky-500" />
+                <span>Онлайн-дуэль с другом по коду комнаты</span>
+              </h3>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                Одинаковые задачи и синхронизация счёта в реальном времени. Дружеские дуэли проходят без учёта ELO.
+              </p>
+            </div>
+            <span className="rounded-xl bg-sky-500/10 border border-sky-500/25 px-3 py-1 text-xs font-semibold text-sky-600 dark:text-sky-300">
+              Live PvP · Без ELO
+            </span>
+          </div>
+
+          {pvpError && (
+            <div className="flex items-center gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-600 dark:text-rose-300">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{pvpError}</span>
+            </div>
+          )}
+
+          {duelRoom && duelRoom.status === 'waiting' ? (
+            <div className="rounded-2xl border border-sky-500/30 bg-sky-500/5 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1.5">
+                <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                  Комната создана · {duelRoom.mode === 'blitz' ? 'Блиц (10)' : 'Полный матч (3)'} ·{' '}
+                  {formatCategoryLabel(duelRoom.category)}
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="font-mono-num text-3xl font-extrabold tracking-widest text-sky-600 dark:text-sky-300">
+                    {duelRoom.roomCode}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(duelRoom.roomCode);
+                      setCopiedCode(true);
+                      setTimeout(() => setCopiedCode(false), 1600);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 px-3 py-1.5 text-xs font-medium hover:bg-zinc-500/10 cursor-pointer"
+                  >
+                    {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedCode ? 'Скопировано' : 'Копировать код'}</span>
+                  </button>
+                </div>
+                <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-500" />
+                  <span>Отправьте этот 6-значный код другу — дуэль начнётся автоматически, как только он подключится.</span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCancelWaitingRoom}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 text-rose-600 dark:text-rose-400 px-4 py-2 text-xs font-semibold hover:bg-rose-500/10 cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Отменить</span>
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Create Room */}
+              <div className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 p-4 space-y-3">
+                <div className="text-xs font-semibold">Создать комнату</div>
+                <div className="flex gap-2">
+                  {(
+                    [
+                      { id: 'blitz', label: 'Блиц (10)' },
+                      { id: 'full', label: 'Полный (3)' },
+                    ] as const
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setPvpMode(m.id)}
+                      className={`flex-1 rounded-xl border py-2 text-xs font-medium cursor-pointer ${
+                        pvpMode === m.id
+                          ? 'se-accent-btn border-transparent'
+                          : 'border-zinc-200 dark:border-zinc-800'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  disabled={pvpBusy}
+                  onClick={handleCreatePvpRoom}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl py-2.5 px-4 text-xs font-semibold se-accent-btn disabled:opacity-50 cursor-pointer"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>{pvpBusy ? 'Создание...' : `Создать код (${formatCategoryLabel(selectedCategory)})`}</span>
+                </button>
+              </div>
+
+              {/* Join Room */}
+              <form
+                onSubmit={handleJoinPvpRoom}
+                className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 p-4 space-y-3"
+              >
+                <div className="text-xs font-semibold">Присоединиться по коду</div>
+                <input
+                  type="text"
+                  maxLength={6}
+                  value={joinCodeInput}
+                  onChange={(e) =>
+                    setJoinCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))
+                  }
+                  placeholder="Например: X7K9P2"
+                  className="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-transparent px-4 py-2 text-sm font-mono-num tracking-widest uppercase focus:outline-none focus:ring-2 focus:ring-zinc-400/40"
+                />
+                <button
+                  type="submit"
+                  disabled={pvpBusy || joinCodeInput.trim().length !== 6}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl py-2.5 px-4 text-xs font-semibold border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-500/10 disabled:opacity-50 cursor-pointer"
+                >
+                  <Swords className="w-3.5 h-3.5" />
+                  <span>Войти в дуэль</span>
+                </button>
+              </form>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ================= RENDER ONLINE PVP DUEL =================
+  if (stage === 'pvp' && duelRoom) {
+    const isHost = duelRoom.hostUid === profile.uid;
+    const oppName = isHost ? duelRoom.guestName : duelRoom.hostName;
+    const oppElo = isHost ? duelRoom.guestElo : duelRoom.hostElo;
+    const oppAvatarUrl = isHost ? duelRoom.guestAvatarUrl : duelRoom.hostAvatarUrl;
+    const oppFrameId = isHost ? duelRoom.guestFrameId : duelRoom.hostFrameId;
+    const oppScore = isHost ? duelRoom.guestScore : duelRoom.hostScore;
+    const oppProgress = isHost ? duelRoom.guestProgress : duelRoom.hostProgress;
+    const oppFinished = isHost ? duelRoom.guestFinished : duelRoom.hostFinished;
+    const total = duelRoom.questions.length;
+    const currentQ = duelRoom.questions[pvpIdx];
+
+    return (
+      <div className="max-w-3xl mx-auto space-y-5">
+        {/* Live Opponent HUD */}
+        <div className="se-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <AvatarView
+              customAvatarUrl={profile.customAvatarUrl}
+              frameId={profile.frameId}
+              size="sm"
+              displayName={profile.displayName}
+            />
+            <div>
+              <div className="text-xs text-zinc-500">
+                Вы · {getEloForCategory(duelRoom.category)} ELO
+              </div>
+              <div className="font-mono-num text-xl font-bold">
+                {pvpMyScore} <span className="text-xs font-normal text-zinc-400">({pvpMyFinished ? total : pvpIdx}/{total})</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="text-center">
+            <div className="text-[11px] font-mono-num font-bold text-sky-500">
+              PvP · КОД {duelRoom.roomCode}
+            </div>
+            <div className="text-xs text-zinc-500 mt-0.5">
+              {duelRoom.mode === 'blitz' ? 'Блиц' : 'Полный'} · {formatCategoryLabel(duelRoom.category)}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 text-right">
+            <div>
+              <div className="text-xs text-zinc-500">
+                {oppName || 'Соперник'} · {oppElo} ELO
+              </div>
+              <div className="font-mono-num text-xl font-bold">
+                {oppScore}{' '}
+                <span className="text-xs font-normal text-zinc-400">
+                  ({oppProgress}/{total} {oppFinished ? '✓' : '...'})
+                </span>
+              </div>
+            </div>
+            <AvatarView
+              customAvatarUrl={oppAvatarUrl}
+              frameId={oppFrameId}
+              size="sm"
+              displayName={oppName || 'Соперник'}
+            />
+          </div>
+        </div>
+
+        {pvpMyFinished ? (
+          <div className="se-card rounded-3xl p-8 text-center space-y-4">
+            <Loader2 className="w-8 h-8 animate-spin mx-auto text-sky-500" />
+            <h3 className="font-display text-xl font-bold">Вы завершили все задания!</h3>
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+              Ваш счёт: <strong className="font-mono-num text-zinc-900 dark:text-zinc-100">{pvpMyScore} / {total}</strong>.
+              Ожидаем завершения соперника ({oppName}: {oppProgress} / {total})...
+            </p>
+            <div className="max-w-xs mx-auto h-2 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+              <div
+                className="h-full bg-sky-500 transition-all duration-300"
+                style={{ width: `${Math.round((oppProgress / Math.max(1, total)) * 100)}%` }}
+              />
+            </div>
+          </div>
+        ) : currentQ ? (
+          <div className="se-card rounded-3xl p-6 space-y-5">
+            <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+              <div className="flex items-center gap-2">
+                <span>{currentQ.subjectLabel}</span>
+                {currentQ.isOlympiad && (
+                  <span className="font-medium text-amber-600 dark:text-amber-400">
+                    · Олимпиадная
+                  </span>
+                )}
+              </div>
+              <span className="font-mono-num">
+                Задание {pvpIdx + 1} / {total}
+              </span>
+            </div>
+
+            {currentQ.title && (
+              <h3 className="font-display text-lg font-bold">{currentQ.title}</h3>
+            )}
+
+            <div className="text-lg font-medium leading-relaxed">
+              <MathText text={currentQ.prompt} />
+            </div>
+
+            {currentQ.kind === 'blitz' && currentQ.options ? (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {currentQ.options.map((opt, idx) => {
+                    const chosen = pvpChosenIdx === idx;
+                    const isCorrect = idx === currentQ.correctIndex;
+                    let btnStyle =
+                      'border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800/70';
+                    if (pvpChosenIdx !== null) {
+                      if (isCorrect) {
+                        btnStyle = 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300';
+                      } else if (chosen) {
+                        btnStyle = 'border-rose-500 bg-rose-500/15 text-rose-700 dark:text-rose-300';
+                      }
+                    }
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        disabled={pvpChosenIdx !== null}
+                        onClick={() => handlePvpBlitzAnswer(idx)}
+                        className={`text-left rounded-2xl border px-4 py-3.5 text-sm font-medium transition-all cursor-pointer flex items-center justify-between gap-2 ${btnStyle}`}
+                      >
+                        <MathText text={opt} />
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {pvpChosenIdx !== null && (
+                  <div className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-500/5 p-3.5 text-xs flex items-center justify-between gap-3">
+                    <MathText text={currentQ.explanation} />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (pvpAdvanceTimerRef.current) clearTimeout(pvpAdvanceTimerRef.current);
+                        void submitPvpStep(pvpChosenIdx === currentQ.correctIndex);
+                      }}
+                      className="rounded-xl px-3.5 py-1.5 font-semibold se-accent-btn whitespace-nowrap cursor-pointer shrink-0"
+                    >
+                      Далее →
+                    </button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <form onSubmit={handlePvpFullSubmit} className="space-y-3">
+                {currentQ.formatHint && (
+                  <div className="text-xs text-zinc-500 dark:text-zinc-400">{currentQ.formatHint}</div>
+                )}
+                <div className="flex flex-col sm:flex-row gap-2.5">
+                  <input
+                    type="text"
+                    value={pvpFullInput}
+                    onChange={(e) => setPvpFullInput(e.target.value)}
+                    placeholder="Введите точный ответ..."
+                    className="flex-1 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-transparent px-4 py-3 text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-zinc-400/40"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-2xl px-5 py-3 text-sm font-semibold se-accent-btn cursor-pointer whitespace-nowrap"
+                  >
+                    Проверить
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void submitPvpStep(false)}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 px-4 py-3 text-xs font-medium hover:bg-zinc-500/10 cursor-pointer whitespace-nowrap"
+                    title="Пропустить без балла"
+                  >
+                    <SkipForward className="w-3.5 h-3.5" />
+                    <span>Пропустить</span>
+                  </button>
+                </div>
+                {pvpFullFeedback && (
+                  <div className="flex items-center gap-2 text-xs text-rose-600 dark:text-rose-400">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{pvpFullFeedback}</span>
+                  </div>
+                )}
+              </form>
+            )}
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -603,7 +1271,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ profile, onCompleteMatch }
           <div className="text-right">
             <div className="text-xs text-zinc-500 flex items-center justify-end gap-1">
               <Bot className="w-3.5 h-3.5" />
-              <span>{bot.name} · {bot.elo}</span>
+              <span>{bot.name} · {bot.elo} ELO ({bot.tierLabel})</span>
             </div>
             <div className="font-mono-num text-2xl font-bold">{blitzBotScore}</div>
           </div>
@@ -727,7 +1395,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ profile, onCompleteMatch }
               Задача {fullIdx + 1} / {fullProblems.length}
             </div>
             <div>
-              <div className="text-xs text-zinc-500">{bot.name} ({bot.elo})</div>
+              <div className="text-xs text-zinc-500">{bot.name} · {bot.elo} ELO ({bot.tierLabel})</div>
               <div className="font-mono-num text-2xl font-bold">{fullBotScore}</div>
             </div>
           </div>
@@ -839,6 +1507,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ profile, onCompleteMatch }
               <div className="text-xs text-zinc-500 dark:text-zinc-400">
                 {postMatch.mode === 'blitz' ? 'Блиц-матч' : 'Полный матч'} ·{' '}
                 {formatCategoryLabel(postMatch.category)}
+                {postMatch.isFriendly ? ' · Дружеская дуэль (без учёта ELO)' : ''}
               </div>
               <h2 className="font-display text-3xl font-bold mt-1">
                 {won ? 'Победа!' : postMatch.playerScore === postMatch.botScore ? 'Ничья' : 'Поражение'}
@@ -857,57 +1526,86 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ profile, onCompleteMatch }
               </div>
             </div>
             <div className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 p-4">
-              <div className="text-xs text-zinc-500">Изменение ELO</div>
-              <div
-                className={`font-mono-num text-2xl font-bold mt-1 ${
-                  eloResult.delta >= 0
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-rose-600 dark:text-rose-400'
-                }`}
-              >
-                {eloResult.delta >= 0 ? `+${eloResult.delta}` : eloResult.delta}
+              <div className="text-xs text-zinc-500">
+                {postMatch.isFriendly ? 'Статус рейтинга' : 'Изменение ELO'}
               </div>
+              {postMatch.isFriendly ? (
+                <div className="text-sm font-semibold text-zinc-600 dark:text-zinc-300 mt-2">
+                  Без учёта ELO
+                </div>
+              ) : (
+                <div
+                  className={`font-mono-num text-2xl font-bold mt-1 ${
+                    eloResult.delta >= 0
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-rose-600 dark:text-rose-400'
+                  }`}
+                >
+                  {eloResult.delta >= 0 ? `+${eloResult.delta}` : eloResult.delta}
+                </div>
+              )}
             </div>
             <div className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 p-4">
-              <div className="text-xs text-zinc-500">Новый рейтинг</div>
+              <div className="text-xs text-zinc-500">
+                {postMatch.isFriendly ? 'Текущий рейтинг' : 'Новый рейтинг'}
+              </div>
               <div className="font-mono-num text-2xl font-bold mt-1">{eloResult.eloAfter}</div>
             </div>
           </div>
 
-          {/* Transparent Non-Tabular ELO Breakdown */}
-          <div className="rounded-2xl bg-zinc-500/5 border border-zinc-200/70 dark:border-zinc-800 p-5 space-y-2.5 text-sm">
-            <div className="font-display font-semibold text-xs text-zinc-500 dark:text-zinc-400">
-              Разбор расчёта ELO (лимит ±50)
-            </div>
-            <div className="flex justify-between">
-              <span>Соперник: {postMatch.bot.name} ({postMatch.bot.elo} ELO)</span>
-              <span className="font-mono-num">
-                База: {eloResult.breakdown.baseDelta >= 0 ? `+${eloResult.breakdown.baseDelta}` : eloResult.breakdown.baseDelta}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span>Точность: {postMatch.accuracy}%</span>
-              <span className="font-mono-num">
-                {eloResult.breakdown.accuracyBonus >= 0
-                  ? `+${eloResult.breakdown.accuracyBonus}`
-                  : eloResult.breakdown.accuracyBonus}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span>Средний темп: {postMatch.avgTimeSec} с</span>
-              <span className="font-mono-num">
-                {eloResult.breakdown.speedBonus >= 0
-                  ? `+${eloResult.breakdown.speedBonus}`
-                  : eloResult.breakdown.speedBonus}
-              </span>
-            </div>
-            {eloResult.breakdown.mercyApplied && (
-              <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
-                <span>Смягчение штрафа за идеальную точность</span>
-                <span className="font-mono-num">+{eloResult.breakdown.mercyAdjustment}</span>
+          {/* Transparent Non-Tabular ELO Breakdown or Friendly Summary */}
+          {postMatch.isFriendly ? (
+            <div className="rounded-2xl bg-zinc-500/5 border border-zinc-200/70 dark:border-zinc-800 p-5 space-y-2.5 text-sm">
+              <div className="font-display font-semibold text-xs text-zinc-500 dark:text-zinc-400">
+                Сводка дружеской дуэли
               </div>
-            )}
-          </div>
+              <div className="flex justify-between">
+                <span>Соперник: {postMatch.bot.name} ({postMatch.bot.elo} ELO)</span>
+                <span className="font-mono-num text-zinc-500">Точность {postMatch.accuracy}%</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Средний темп ответа</span>
+                <span className="font-mono-num">{postMatch.avgTimeSec} с</span>
+              </div>
+              <div className="text-xs text-zinc-500 dark:text-zinc-400 pt-1">
+                Дружеская дуэль с другом не изменяет рейтинг ELO и рейтинговую серию побед.
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl bg-zinc-500/5 border border-zinc-200/70 dark:border-zinc-800 p-5 space-y-2.5 text-sm">
+              <div className="font-display font-semibold text-xs text-zinc-500 dark:text-zinc-400">
+                Разбор расчёта ELO (лимит ±50)
+              </div>
+              <div className="flex justify-between">
+                <span>Соперник: {postMatch.bot.name} ({postMatch.bot.elo} ELO)</span>
+                <span className="font-mono-num">
+                  База: {eloResult.breakdown.baseDelta >= 0 ? `+${eloResult.breakdown.baseDelta}` : eloResult.breakdown.baseDelta}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>Точность: {postMatch.accuracy}%</span>
+                <span className="font-mono-num">
+                  {eloResult.breakdown.accuracyBonus >= 0
+                    ? `+${eloResult.breakdown.accuracyBonus}`
+                    : eloResult.breakdown.accuracyBonus}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>Средний темп: {postMatch.avgTimeSec} с</span>
+                <span className="font-mono-num">
+                  {eloResult.breakdown.speedBonus >= 0
+                    ? `+${eloResult.breakdown.speedBonus}`
+                    : eloResult.breakdown.speedBonus}
+                </span>
+              </div>
+              {eloResult.breakdown.mercyApplied && (
+                <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
+                  <span>Смягчение штрафа за идеальную точность</span>
+                  <span className="font-mono-num">+{eloResult.breakdown.mercyAdjustment}</span>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
             <div className="flex items-center gap-3">

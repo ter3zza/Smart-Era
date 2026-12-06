@@ -36,6 +36,23 @@ function splitLatexSegments(input: string): Segment[] {
   return segments;
 }
 
+function renderFormattedText(content: string): React.ReactNode {
+  if (!content.includes('**')) {
+    return content;
+  }
+  const parts = content.split(/(\*\*[^*\n]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-zinc-900 dark:text-zinc-100">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
 export const MathText: React.FC<MathTextProps> = ({ text, className = '', block = false }) => {
   if (block) {
     const html = katex.renderToString(text, {
@@ -57,7 +74,7 @@ export const MathText: React.FC<MathTextProps> = ({ text, className = '', block 
     <span className={className}>
       {segments.map((seg, idx) => {
         if (seg.type === 'text') {
-          return <React.Fragment key={idx}>{seg.content}</React.Fragment>;
+          return <React.Fragment key={idx}>{renderFormattedText(seg.content)}</React.Fragment>;
         }
         const html = katex.renderToString(seg.content, {
           displayMode: seg.type === 'display',
