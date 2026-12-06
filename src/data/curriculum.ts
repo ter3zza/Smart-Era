@@ -896,7 +896,7 @@ const BASE_LEARNING_TOPICS: LearningTopic[] = [
     isOlympiad: true,
     title: 'Олимпиадная планиметрия: Птолемей, Менелай, Эйлер',
     subtitle: 'Теорема Птолемея для вписанного четырёхугольника, теорема Менелая, степень точки и формула Эйлера',
-    diagram: 'circle_inscribed_angle',
+    diagram: 'trapezoid_circle',
     theoryBlocks: [
       {
         heading: 'Олимпиадные инварианты на плоскости',
@@ -973,7 +973,7 @@ const BASE_LEARNING_TOPICS: LearningTopic[] = [
     isOlympiad: true,
     title: 'Олимпиадная физика: связи, конденсаторы и мосты',
     subtitle: 'Кинематические связи в блоках, потеря энергии при соединении конденсаторов, баланс моста Уитстона и приведённая масса',
-    diagram: 'dc_circuit',
+    diagram: 'wheatstone_bridge',
     theoryBlocks: [
       {
         heading: 'Продвинутые методы олимпиадной физики',

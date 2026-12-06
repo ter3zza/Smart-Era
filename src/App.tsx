@@ -232,7 +232,7 @@ const DesktopBrowserAuthScreen: React.FC<{ params: DesktopAuthParams }> = ({ par
     <div className="min-h-screen flex items-center justify-center p-6 bg-zinc-950 text-zinc-100">
       <div className="w-full max-w-md rounded-3xl border border-zinc-800 bg-zinc-900 p-8 shadow-2xl space-y-5 text-center">
         <img
-          src="/assets/aistudio/icon_537f3e3e.png"
+          src={`${import.meta.env.BASE_URL}assets/aistudio/icon_537f3e3e.png`}
           alt="Smart Era"
           referrerPolicy="no-referrer"
           className="w-14 h-14 object-contain mx-auto"
@@ -904,7 +904,7 @@ function SmartEraApp() {
               <div className="flex items-center justify-between px-2 pt-1">
                 <div className="flex items-center gap-3">
                   <img
-                    src="/assets/aistudio/icon_537f3e3e.png"
+                    src={`${import.meta.env.BASE_URL}assets/aistudio/icon_537f3e3e.png`}
                     alt="Smart Era"
                     referrerPolicy="no-referrer"
                     className="w-9 h-9 object-contain shrink-0 drop-shadow-sm"

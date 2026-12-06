@@ -1449,7 +1449,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ profile, onCompleteMatch }
             <MathText text={prob.prompt} />
           </div>
 
-          {prob.diagram && <DiagramView type={prob.diagram} className="max-w-md" />}
+          {prob.diagram && <DiagramView type={prob.diagram} params={prob.diagramParams} className="max-w-lg" />}
 
           {fullPlayerSolved ? (
             <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 flex items-center justify-between gap-3 text-sm text-emerald-700 dark:text-emerald-300">

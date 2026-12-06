@@ -24,7 +24,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       <div className="w-full max-w-md se-card rounded-3xl p-8 shadow-xl">
         <div className="flex flex-col items-center text-center">
           <img
-            src="/assets/aistudio/icon_537f3e3e.png"
+            src={`${import.meta.env.BASE_URL}assets/aistudio/icon_537f3e3e.png`}
             alt="Smart Era"
             referrerPolicy="no-referrer"
             className="w-16 h-16 object-contain mb-4 drop-shadow-md"
@@ -175,7 +175,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <img
-              src="/assets/aistudio/icon_537f3e3e.png"
+              src={`${import.meta.env.BASE_URL}assets/aistudio/icon_537f3e3e.png`}
               alt="Smart Era"
               referrerPolicy="no-referrer"
               className="w-10 h-10 object-contain shrink-0"

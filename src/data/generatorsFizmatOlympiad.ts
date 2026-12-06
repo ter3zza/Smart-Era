@@ -9,13 +9,15 @@ function olQ(
   formatHint: string,
   solutionSteps: string[],
   xpReward = 45,
-  diagram?: PracticeQuestion['diagram']
+  diagram?: PracticeQuestion['diagram'],
+  diagramParams?: PracticeQuestion['diagramParams']
 ): PracticeQuestion {
   return {
     id: `${idPrefix}_${seq}_${Date.now()}`,
     isOlympiad: true,
     prompt,
     diagram,
+    diagramParams,
     acceptedAnswers,
     formatHint,
     solutionSteps,
@@ -462,9 +464,7 @@ export const FIZMAT_OLYMPIAD_TEMPLATES: Record<string, PracticeTemplate[]> = {
         [
           `Удвоим медиану $BM$ за точку $M$ до $D$: $ABCD$ — параллелограмм, а треугольник $ABD$ имеет стороны $${s1}$, $${s2}$ и $${thirdSide}$.`,
           `Так как $${s1}^2 + ${s2}^2 = ${thirdSide}^2$, $S_{ABC} = S_{ABD} = \\frac{${s1}\\cdot ${s2}}{2} = ${area}$.`,
-        ],
-        45,
-        'right_triangle_altitude'
+        ]
       );
     },
     (i) => {
@@ -615,7 +615,10 @@ export const FIZMAT_OLYMPIAD_TEMPLATES: Record<string, PracticeTemplate[]> = {
         'Введите целое число',
         [
           `На радикальной оси степени точки относительно обеих окружностей равны: $L^2 = x_{\\text{внеш}}\\cdot x_{\\text{полн}} \\implies ${x * k}^2 = ${x}\\cdot x_{\\text{полн}} \\implies x_{\\text{полн}} = ${total}$.`,
-        ].concat(a + b > 0 ? [] : [])
+        ].concat(a + b > 0 ? [] : []),
+        45,
+        'tangent_secant',
+        { ak: x * k, ab: x, bc: 'BC' }
       );
     },
     (i) => {
@@ -815,7 +818,8 @@ export const FIZMAT_OLYMPIAD_TEMPLATES: Record<string, PracticeTemplate[]> = {
           `Отсекая от куба 4 прямоугольных пирамиды объёмом $\\frac{a^3}{6}$ каждая, получаем $V_{\\text{тетр}} = a^3 - 4\\cdot \\frac{a^3}{6} = \\frac{a^3}{3} = \\frac{${aCube ** 3}}{3} = ${vTet}$.`,
         ],
         50,
-        'pyramid_section'
+        'tetrahedron_cube',
+        { edge: aCube }
       );
     },
   ],
@@ -961,7 +965,8 @@ export const FIZMAT_OLYMPIAD_TEMPLATES: Record<string, PracticeTemplate[]> = {
           `Между двумя вершинами параллельно включены один резистор $R$ и два последовательных ($2R$): $R_{\\text{общ}} = \\frac{R\\cdot 2R}{3R} = \\frac{2}{3}\\cdot ${r} = ${ans}\\text{ Ом}$.`,
         ],
         45,
-        'dc_circuit'
+        'resistor_triangle',
+        { r: `${r} Ом` }
       );
     },
     (i) => {
@@ -974,7 +979,10 @@ export const FIZMAT_OLYMPIAD_TEMPLATES: Record<string, PracticeTemplate[]> = {
         'Введите целое число (в Омах)',
         [
           `Две параллельные ветви по два последовательных резистора ($2R$ и $2R$) дают $\\frac{2R \\cdot 2R}{4R} = R = ${r}\\text{ Ом}$.`,
-        ]
+        ],
+        45,
+        'resistor_square',
+        { r: `${r} Ом` }
       );
     },
   ],
@@ -1064,7 +1072,8 @@ export const FIZMAT_OLYMPIAD_TEMPLATES: Record<string, PracticeTemplate[]> = {
           `Максимальная дальность достигается под углом $45^\\circ$: $L_{\\max} = \\frac{v_0^2}{g} = \\frac{${v0 * v0}}{10} = ${maxRange}\\text{ м}$.`,
         ],
         45,
-        'projectile_motion'
+        'projectile_motion',
+        { v0: `${v0} м/с`, angle: '45°' }
       );
     },
     (i) => {
@@ -1137,7 +1146,10 @@ export const FIZMAT_OLYMPIAD_TEMPLATES: Record<string, PracticeTemplate[]> = {
         'Введите целое число (в м/с)',
         [
           `По кинематической связи длина нити постоянна: $v_{\\text{блока}} = \\frac{v_{\\text{конца}}}{2} = \\frac{${vEnd}}{2} = ${vPulley}\\text{ м/с}$.`,
-        ]
+        ],
+        45,
+        'pulley_system',
+        { m1: 'блок', m2: `${vEnd} м/с` }
       );
     },
     (i) => {
@@ -1306,7 +1318,8 @@ export const FIZMAT_OLYMPIAD_TEMPLATES: Record<string, PracticeTemplate[]> = {
           `Из условия $k\\lambda \\le d$ получаем $k_{\\max} = \\left\\lfloor\\frac{d}{\\lambda}\\right\\rfloor = \\frac{${dUm * 1000}\\text{ нм}}{${lamNm}\\text{ нм}} = ${k}$.`,
         ],
         45,
-        'convex_lens'
+        'diffraction_grating',
+        { d: `${dUm} мкм`, lambda: `${lamNm} нм` }
       );
     },
   ],

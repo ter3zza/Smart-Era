@@ -321,7 +321,7 @@ export const LearningView: React.FC<LearningViewProps> = ({
           <MathText text={q.prompt} />
         </div>
 
-        {q.diagram && <DiagramView type={q.diagram} className="max-w-md" />}
+        {q.diagram && <DiagramView type={q.diagram} params={q.diagramParams} className="max-w-lg" />}
 
         <div className="flex flex-col sm:flex-row gap-2.5">
           <input
@@ -552,7 +552,7 @@ export const LearningView: React.FC<LearningViewProps> = ({
           const readingMinutes = Math.max(2, Math.round(totalChars / 950));
           return (
             <div className="space-y-5">
-              {activeTopic.diagram && <DiagramView type={activeTopic.diagram} />}
+              {activeTopic.diagram && <DiagramView type={activeTopic.diagram} params={activeTopic.diagramParams} />}
 
               {activeTopic.theoryBlocks.length > 1 && (
                 <div className="se-card rounded-2xl p-4 sm:p-5 space-y-3">

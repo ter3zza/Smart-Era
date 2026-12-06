@@ -130,11 +130,25 @@ export type DiagramType =
   | 'trig_circle'
   | 'right_triangle_altitude'
   | 'circle_inscribed_angle'
+  | 'trapezoid_circle'
+  | 'tangent_secant'
+  | 'circle_incircle_right'
   | 'pyramid_section'
+  | 'tetrahedron_cube'
   | 'kinematics_graph'
   | 'inclined_plane'
+  | 'horizontal_friction'
   | 'dc_circuit'
+  | 'dc_circuit_mixed'
+  | 'dc_circuit_parallel'
+  | 'capacitor_circuit'
+  | 'wheatstone_bridge'
+  | 'resistor_triangle'
+  | 'resistor_square'
+  | 'resistor_cube'
+  | 'pulley_system'
   | 'convex_lens'
+  | 'diffraction_grating'
   | 'projectile_motion'
   | 'heat_calorimetry'
   | 'circular_motion';
@@ -155,6 +169,7 @@ export interface PracticeQuestion {
   id: string;
   prompt: string;
   diagram?: DiagramType;
+  diagramParams?: Record<string, string | number>;
   acceptedAnswers: string[];
   formatHint: string;
   solutionSteps: string[];
@@ -178,6 +193,7 @@ export interface LearningTopic {
   title: string;
   subtitle: string;
   diagram?: DiagramType;
+  diagramParams?: Record<string, string | number>;
   isOlympiad?: boolean;
   theoryBlocks: TheoryBlock[];
   examples: WorkedExample[];
@@ -207,6 +223,7 @@ export interface FullProblem {
   title: string;
   prompt: string;
   diagram?: DiagramType;
+  diagramParams?: Record<string, string | number>;
   acceptedAnswers: string[];
   formatHint: string;
   solutionSummary: string;

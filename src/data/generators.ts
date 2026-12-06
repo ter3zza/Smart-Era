@@ -65,6 +65,7 @@ const BASE_TOPIC_TEMPLATES: Record<string, PracticeTemplate[]> = {
         id: `gen_vieta_sq_${i}_${Date.now()}`,
         prompt: `Корни уравнения $x^2 ${p >= 0 ? '+' : '-'} ${Math.abs(p)}x + ${q} = 0$ равны $x_1$ и $x_2$. Найдите $x_1^2 + x_2^2$.`,
         diagram: 'parabola_roots',
+        diagramParams: { eq: `x² ${p >= 0 ? '+' : '-'} ${Math.abs(p)}x + ${q} = 0` },
         acceptedAnswers: [String(ans)],
         formatHint: 'Введите целое число',
         solutionSteps: [
@@ -426,6 +427,7 @@ const BASE_TOPIC_TEMPLATES: Record<string, PracticeTemplate[]> = {
         id: `gen_geo_alt_${i}_${Date.now()}`,
         prompt: `Проекции катетов прямоугольного треугольника на гипотенузу равны $${p}$ и $${q}$. Найдите высоту к гипотенузе.`,
         diagram: 'right_triangle_altitude',
+        diagramParams: { ac: p, bc: q, h: 'h' },
         acceptedAnswers: [String(h)],
         formatHint: 'Введите целое число',
         solutionSteps: [
@@ -469,6 +471,7 @@ const BASE_TOPIC_TEMPLATES: Record<string, PracticeTemplate[]> = {
         id: `gen_geo_hc_${i}_${Date.now()}`,
         prompt: `Катеты прямоугольного треугольника равны $${a}$ и $${b}$. Найдите высоту, опущенную на гипотенузу.`,
         diagram: 'right_triangle_altitude',
+        diagramParams: { aSide: a, bSide: b, h: 'h' },
         acceptedAnswers: decAnswers(h, 2),
         formatHint: 'Введите число',
         solutionSteps: [
@@ -544,6 +547,7 @@ const BASE_TOPIC_TEMPLATES: Record<string, PracticeTemplate[]> = {
         id: `gen_circ_ang_${i}_${Date.now()}`,
         prompt: `Центральный угол $AOB$ равен $${central}^\\circ$. Найдите вписанный угол $ACB$, опирающийся на ту же дугу (в градусах).`,
         diagram: 'circle_inscribed_angle',
+        diagramParams: { central: `${central}°`, inscribed: 'α' },
         acceptedAnswers: [String(inscribed)],
         formatHint: 'Введите целое число без знака градусов',
         solutionSteps: [
@@ -583,6 +587,8 @@ const BASE_TOPIC_TEMPLATES: Record<string, PracticeTemplate[]> = {
       return {
         id: `gen_circ_sec_${i}_${Date.now()}`,
         prompt: `Из точки вне окружности проведены касательная длиной $${tang}$ и секущая, внешняя часть которой равна $${ext}$. Найдите всю длину секущей.`,
+        diagram: 'tangent_secant',
+        diagramParams: { ak: tang, ab: ext, bc: 'BC' },
         acceptedAnswers: [String(whole)],
         formatHint: 'Введите целое число',
         solutionSteps: [
@@ -668,6 +674,7 @@ const BASE_TOPIC_TEMPLATES: Record<string, PracticeTemplate[]> = {
         id: `gen_st_pyr_${i}_${Date.now()}`,
         prompt: `В правильной четырёхугольной пирамиде сторона основания равна $${side}$, а высота равна $${h}$. Найдите объём пирамиды.`,
         diagram: 'pyramid_section',
+        diagramParams: { side, h },
         acceptedAnswers: [String(vol)],
         formatHint: 'Введите целое число',
         solutionSteps: [
@@ -718,6 +725,7 @@ const BASE_TOPIC_TEMPLATES: Record<string, PracticeTemplate[]> = {
         id: `gen_kin_s_${i}_${Date.now()}`,
         prompt: `Тело стартует из состояния покоя с ускорением $${a}\\text{ м/с}^2$. Какой путь (в метрах) оно пройдёт за $${t}\\text{ с}$?`,
         diagram: 'kinematics_graph',
+        diagramParams: { v0: '0', t: `${t} с` },
         acceptedAnswers: [String(s)],
         formatHint: 'Введите число (в метрах)',
         solutionSteps: [
@@ -769,6 +777,7 @@ const BASE_TOPIC_TEMPLATES: Record<string, PracticeTemplate[]> = {
         id: `gen_circ_ac_${i}_${Date.now()}`,
         prompt: `Тело движется по окружности радиусом $${r}\\text{ м}$ со скоростью $${v}\\text{ м/с}$. Найдите центростремительное ускорение (в $\\text{м/с}^2$).`,
         diagram: 'circular_motion',
+        diagramParams: { r: `${r} м`, v: `${v} м/с` },
         acceptedAnswers: [String(ac)],
         formatHint: 'Введите целое число',
         solutionSteps: [
@@ -785,6 +794,7 @@ const BASE_TOPIC_TEMPLATES: Record<string, PracticeTemplate[]> = {
         id: `gen_proj_h_${i}_${Date.now()}`,
         prompt: `Снаряд выпущен со скоростью $${v0}\\text{ м/с}$ под углом $30^\\circ$ к горизонту ($g = 10\\text{ м/с}^2$). Найдите максимальную высоту подъёма (в метрах).`,
         diagram: 'projectile_motion',
+        diagramParams: { v0: `${v0} м/с`, angle: '30°' },
         acceptedAnswers: [String(h)],
         formatHint: 'Введите целое число',
         solutionSteps: [
@@ -823,7 +833,8 @@ const BASE_TOPIC_TEMPLATES: Record<string, PracticeTemplate[]> = {
       return {
         id: `gen_dyn_fric_${i}_${Date.now()}`,
         prompt: `Брусок массой $${m}\\text{ кг}$ равномерно скользит по горизонтальной поверхности с коэффициентом трения $\\mu = ${mu}$ ($g = 10\\text{ м/с}^2$). Найдите силу трения (в Н).`,
-        diagram: 'inclined_plane',
+        diagram: 'horizontal_friction',
+        diagramParams: { m: `${m} кг`, mu: `μ = ${mu}` },
         acceptedAnswers: decAnswers(f, 2),
         formatHint: 'Введите число',
         solutionSteps: [
@@ -855,6 +866,7 @@ const BASE_TOPIC_TEMPLATES: Record<string, PracticeTemplate[]> = {
         id: `gen_dyn_incl_${i}_${Date.now()}`,
         prompt: `Брусок массой $${m}\\text{ кг}$ покоится на гладкой наклонной плоскости с углом $30^\\circ$ к горизонту, удерживаемый нитью вдоль плоскости ($g = 10\\text{ м/с}^2$). Найдите силу натяжения нити (в Н).`,
         diagram: 'inclined_plane',
+        diagramParams: { angle: '30°', m: `${m} кг`, tLabel: 'T' },
         acceptedAnswers: [String(fSlide)],
         formatHint: 'Введите целое число',
         solutionSteps: [
@@ -1008,6 +1020,7 @@ const BASE_TOPIC_TEMPLATES: Record<string, PracticeTemplate[]> = {
         id: `gen_el_ohm_${i}_${Date.now()}`,
         prompt: `Источник с ЭДС $${emf}\\text{ В}$ и внутренним сопротивлением $${r}\\text{ Ом}$ замкнут на резистор $${extR}\\text{ Ом}$. Найдите силу тока в цепи (в А).`,
         diagram: 'dc_circuit',
+        diagramParams: { emf: `${emf} В`, rInt: `${r} Ом`, r: `${extR} Ом` },
         acceptedAnswers: [String(current)],
         formatHint: 'Введите число (в Амперах)',
         solutionSteps: [
@@ -1029,6 +1042,8 @@ const BASE_TOPIC_TEMPLATES: Record<string, PracticeTemplate[]> = {
       return {
         id: `gen_el_par_${i}_${Date.now()}`,
         prompt: `Два резистора сопротивлениями $${r1}\\text{ Ом}$ и $${r2}\\text{ Ом}$ соединены параллельно. Найдите общее сопротивление участка (в Ом).`,
+        diagram: 'dc_circuit_parallel',
+        diagramParams: { r1: `${r1} Ом`, r2: `${r2} Ом` },
         acceptedAnswers: [String(req)],
         formatHint: 'Введите целое число',
         solutionSteps: [
@@ -1069,6 +1084,7 @@ const BASE_TOPIC_TEMPLATES: Record<string, PracticeTemplate[]> = {
         id: `gen_opt_lens_${i}_${Date.now()}`,
         prompt: `Предмет расположен на расстоянии $${d}\\text{ см}$ от собирающей линзы с фокусным расстоянием $${F}\\text{ см}$. На каком расстоянии от линзы (в см) получится изображение?`,
         diagram: 'convex_lens',
+        diagramParams: { F: `${F} см`, d: `${d} см`, f: 'f' },
         acceptedAnswers: [String(f)],
         formatHint: 'Введите целое число (в см)',
         solutionSteps: [
@@ -1382,7 +1398,8 @@ const BASE_TOPIC_TEMPLATES: Record<string, PracticeTemplate[]> = {
         id: `gen_olymp_ptol_${i}_${Date.now()}`,
         isOlympiad: true,
         prompt: `Равнобедренная трапеция с основаниями $${a}$ и $${b}$ и боковой стороной $${c}$ вписана в окружность. Найдите длину её диагонали.`,
-        diagram: 'circle_inscribed_angle',
+        diagram: 'trapezoid_circle',
+        diagramParams: { a, b, c, d: 'd' },
         acceptedAnswers: [String(d)],
         formatHint: 'Введите целое число',
         solutionSteps: [
@@ -1403,7 +1420,8 @@ const BASE_TOPIC_TEMPLATES: Record<string, PracticeTemplate[]> = {
         id: `gen_olymp_pow_${i}_${Date.now()}`,
         isOlympiad: true,
         prompt: `Из точки $A$ вне окружности проведены касательная $AK$ ($K$ — точка касания) и секущая, пересекающая окружность в точках $B$ и $C$ ($B$ лежит между $A$ и $C$). Известно, что $AB = ${ab}$, $BC = ${bc}$. Найдите $AK$.`,
-        diagram: 'circle_inscribed_angle',
+        diagram: 'tangent_secant',
+        diagramParams: { ak: 'AK', ab, bc },
         acceptedAnswers: [String(ak)],
         formatHint: 'Введите целое число',
         solutionSteps: [
@@ -1560,6 +1578,8 @@ const BASE_TOPIC_TEMPLATES: Record<string, PracticeTemplate[]> = {
         id: `gen_olymp_pulley_${i}_${Date.now()}`,
         isOlympiad: true,
         prompt: `К оси невесомого подвижного блока подвешен груз $m_1 = ${m1}\\text{ кг}$. Один конец охватывающей его невесомой нити закреплён на потолке, а второй перекинут через неподвижный блок и связан с грузом $m_2 = ${m2}\\text{ кг}$. Найдите ускорение груза $m_1$ (в м/с²), $g = 10\\text{ м/с}^2$.`,
+        diagram: 'pulley_system',
+        diagramParams: { m1: `${m1} кг`, m2: `${m2} кг` },
         acceptedAnswers: [String(a1)],
         formatHint: 'Введите целое число (в м/с²)',
         solutionSteps: [
@@ -1583,7 +1603,8 @@ const BASE_TOPIC_TEMPLATES: Record<string, PracticeTemplate[]> = {
         id: `gen_olymp_cap_${i}_${Date.now()}`,
         isOlympiad: true,
         prompt: `Конденсатор ёмкостью $C_1 = ${c1}\\text{ мкФ}$, заряженный до напряжения $U = ${u}\\text{ В}$, соединили параллельно с незаряженным конденсатором $C_2 = ${c2}\\text{ мкФ}$. Какое количество теплоты выделится в цепи (в мкДж)?`,
-        diagram: 'dc_circuit',
+        diagram: 'capacitor_circuit',
+        diagramParams: { c1: `${c1} мкФ`, c2: `${c2} мкФ`, u: `${u} В` },
         acceptedAnswers: [String(qMicro)],
         formatHint: 'Введите целое число (в мкДж)',
         solutionSteps: [
@@ -1605,7 +1626,8 @@ const BASE_TOPIC_TEMPLATES: Record<string, PracticeTemplate[]> = {
         id: `gen_olymp_bridge_${i}_${Date.now()}`,
         isOlympiad: true,
         prompt: `В мостовой схеме между входными зажимами верхняя ветвь состоит из последовательных резисторов $R_1 = ${r1}\\text{ Ом}$ и $R_2 = ${r2}\\text{ Ом}$, нижняя ветвь — из $R_3 = ${r3}\\text{ Ом}$ и $R_4 = ${r4}\\text{ Ом}$, а диагональная перемычка между средними узлами имеет сопротивление $R_5 = ${r5}\\text{ Ом}$. Найдите общее сопротивление моста (в Ом).`,
-        diagram: 'dc_circuit',
+        diagram: 'wheatstone_bridge',
+        diagramParams: { r1: `${r1} Ом`, r2: `${r2} Ом`, r3: `${r3} Ом`, r4: `${r4} Ом`, r5: `${r5} Ом` },
         acceptedAnswers: [String(ans)],
         formatHint: 'Введите целое число (в Ом)',
         solutionSteps: [
@@ -2338,6 +2360,7 @@ const FULL_MATH_BUILDERS: FullBuilder[] = [
       title: 'Симметрическая система с корнями трёхчлена',
       prompt: `Числа $x_1$ и $x_2$ — корни уравнения $x^2 - ${p}x + ${q} = 0$. Найдите точное значение $\\frac{x_1}{x_2} + \\frac{x_2}{x_1}$ в виде несократимой дроби (или целого числа).`,
       diagram: 'parabola_roots',
+      diagramParams: { eq: `x² - ${p}x + ${q} = 0` },
       acceptedAnswers: accepted,
       formatHint: dS === 1 ? 'Формат: целое число' : 'Формат: несократимая дробь a/b',
       solutionSummary: `$\\frac{x_1^2+x_2^2}{x_1 x_2} = \\frac{${p}^2 - 2\\cdot ${q}}{${q}} = ${accepted[0]}$.`,
@@ -2362,6 +2385,7 @@ const FULL_MATH_BUILDERS: FullBuilder[] = [
       title: 'Площадь прямоугольного треугольника через проекции катетов',
       prompt: `В прямоугольном треугольнике высота к гипотенузе делит её на отрезки длиной $${p}$ и $${q}$. Найдите площадь этого треугольника.`,
       diagram: 'right_triangle_altitude',
+      diagramParams: { ac: p, bc: q, h: 'h' },
       acceptedAnswers: [String(area)],
       formatHint: 'Формат: целое число',
       solutionSummary: `Гипотенуза $c = ${p + q}$, высота $h = \\sqrt{${p}\\cdot ${q}} = ${h}$. Площадь $S = \\frac{1}{2}\\cdot ${p + q}\\cdot ${h} = ${area}$.`,
@@ -2404,6 +2428,7 @@ const FULL_MATH_BUILDERS: FullBuilder[] = [
       title: 'Площадь боковой поверхности правильной пирамиды',
       prompt: `В правильной четырёхугольной пирамиде $SABCD$ сторона основания равна $${side}$, а боковое ребро равно $${edge}$. Найдите площадь боковой поверхности пирамиды.`,
       diagram: 'pyramid_section',
+      diagramParams: { side, edge, h: 'h' },
       acceptedAnswers: [String(latArea)],
       formatHint: 'Формат: целое число',
       solutionSummary: `Апофема грани $\\sqrt{${edge}^2 - ${halfSide}^2} = ${apoph}$. Площадь четырёх граней равна $4\\cdot \\frac{1}{2}\\cdot ${side}\\cdot ${apoph} = ${latArea}$.`,
@@ -2426,6 +2451,7 @@ const FULL_PHYSICS_BUILDERS: FullBuilder[] = [
       title: 'Бросок тела под углом к горизонту',
       prompt: `Мяч брошен с поверхности земли со скоростью $${v0}\\text{ м/с}$ под углом $30^\\circ$ к горизонту ($g = 10\\text{ м/с}^2$). Найдите максимальную высоту подъёма (в метрах).`,
       diagram: 'projectile_motion',
+      diagramParams: { v0: `${v0} м/с`, angle: '30°' },
       acceptedAnswers: [String(h)],
       formatHint: 'Формат: целое число (в метрах)',
       solutionSummary: `$v_{0y} = ${v0}\\sin 30^\\circ = ${vy}\\text{ м/с}$, $H = \\frac{v_{0y}^2}{2g} = ${h}\\text{ м}$.`,
@@ -2448,7 +2474,8 @@ const FULL_PHYSICS_BUILDERS: FullBuilder[] = [
       timeLimitSec: 600,
       title: 'Смешанное соединение резисторов и мощность тока',
       prompt: `Источник с ЭДС $${emf}\\text{ В}$ и внутренним сопротивлением $1\\text{ Ом}$ подключён к цепи из последовательного резистора $${r1}\\text{ Ом}$ и двух параллельных резисторов по $${rParEach}\\text{ Ом}$. Найдите мощность (в Вт), выделяемую на резисторе $${r1}\\text{ Ом}$.`,
-      diagram: 'dc_circuit',
+      diagram: 'dc_circuit_mixed',
+      diagramParams: { emf: `${emf} В`, rInt: '1 Ом', r1: `${r1} Ом`, r2: `${rParEach} Ом`, r3: `${rParEach} Ом` },
       acceptedAnswers: [String(powerR1)],
       formatHint: 'Формат: число (в Ваттах)',
       solutionSummary: `$R_{\\text{внеш}} = ${r1} + ${rParEach / 2} = ${r1 + rParEach / 2}\\text{ Ом}$, $I = ${emf}/${rTotal} = ${cur}\\text{ А}$, $P_1 = I^2 R_1 = ${powerR1}\\text{ Вт}$.`,
@@ -2494,6 +2521,7 @@ const FULL_PHYSICS_BUILDERS: FullBuilder[] = [
       title: 'Собирающая линза и линейное увеличение',
       prompt: `Предмет высотой $${hObj}\\text{ см}$ находится перед собирающей линзой на расстоянии $${d}\\text{ см}$. Фокусное расстояние линзы равно $${F}\\text{ см}$. Найдите высоту действительного изображения (в см).`,
       diagram: 'convex_lens',
+      diagramParams: { F: `${F} см`, d: `${d} см`, f: 'f' },
       acceptedAnswers: [String(hImg)],
       formatHint: 'Формат: целое число (в см)',
       solutionSummary: `$f = ${f}\\text{ см}$, увеличение $\\Gamma = f/d = ${mag}$, высота изображения $H = ${hObj}\\cdot ${mag} = ${hImg}\\text{ см}$.`,
@@ -2568,7 +2596,8 @@ const OLYMPIAD_FULL_BUILDERS: FullBuilder[] = [
       isOlympiad: true,
       title: 'Олимпиадная задача: вписанная окружность и гипотенуза',
       prompt: `В прямоугольном треугольнике катеты равны $${aa}$ и $${bb}$. Найдите радиус вписанной в него окружности.`,
-      diagram: 'right_triangle_altitude',
+      diagram: 'circle_incircle_right',
+      diagramParams: { a: aa, b: bb, c: 'c', r: 'r' },
       acceptedAnswers: [String(r)],
       formatHint: 'Формат: целое число',
       solutionSummary: `Гипотенуза $c = \\sqrt{${aa}^2 + ${bb}^2} = ${cc}$. По формуле $r = \\frac{a + b - c}{2} = \\frac{${aa} + ${bb} - ${cc}}{2} = ${r}$.`,
@@ -2588,7 +2617,8 @@ const OLYMPIAD_FULL_BUILDERS: FullBuilder[] = [
       isOlympiad: true,
       title: 'Олимпиадная задача: сопротивление проволочного куба',
       prompt: `Из $12$ одинаковых резисторов сопротивлением $${r}\\text{ Ом}$ каждый спаян проволочный куб. Найдите эквивалентное сопротивление (в Ом) между двумя противоположными по главной диагонали вершинами куба.`,
-      diagram: 'dc_circuit',
+      diagram: 'resistor_cube',
+      diagramParams: { r: `${r} Ом` },
       acceptedAnswers: [String(ans)],
       formatHint: 'Формат: целое число (в Омах)',
       solutionSummary: `По симметрии токи делятся на 3 ветви, затем на 6 и снова на 3: $R_{\\text{диаг}} = \\frac{R}{3} + \\frac{R}{6} + \\frac{R}{3} = \\frac{5}{6}R = ${ans}\\text{ Ом}$.`,

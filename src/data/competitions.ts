@@ -215,6 +215,7 @@ export const FULL_PROBLEMS: FullProblem[] = [
     prompt:
       'Числа $x_1$ и $x_2$ являются корнями уравнения $x^2 - 8x + 9 = 0$. Найдите точное значение выражения $\\frac{x_1}{x_2} + \\frac{x_2}{x_1}$ в виде несократимой обыкновенной дроби.',
     diagram: 'parabola_roots',
+    diagramParams: { eq: 'x² - 8x + 9 = 0' },
     acceptedAnswers: ['46/9'],
     formatHint: 'Формат: несократимая дробь a/b (например, 46/9)',
     solutionSummary:
@@ -231,6 +232,7 @@ export const FULL_PROBLEMS: FullProblem[] = [
     prompt:
       'В прямоугольном треугольнике высота, опущенная на гипотенузу, делит её на отрезки длиной $9$ и $16$. Найдите площадь этого треугольника.',
     diagram: 'right_triangle_altitude',
+    diagramParams: { ac: 9, bc: 16, h: 'h' },
     acceptedAnswers: ['150'],
     formatHint: 'Формат: целое число без единиц измерения',
     solutionSummary:
@@ -258,10 +260,11 @@ export const FULL_PROBLEMS: FullProblem[] = [
     grade: '11',
     difficulty: 3,
     timeLimitSec: 600,
-    title: 'Правильная треугольная пирамида',
+    title: 'Правильная четырёхугольная пирамида',
     prompt:
       'В правильной четырёхугольной пирамиде $SABCD$ сторона основания равна $6$, а боковое ребро равно $5$. Найдите площадь боковой поверхности пирамиды.',
     diagram: 'pyramid_section',
+    diagramParams: { side: 6, edge: 5, h: 'h' },
     acceptedAnswers: ['48'],
     formatHint: 'Формат: целое число',
     solutionSummary:
@@ -278,6 +281,7 @@ export const FULL_PROBLEMS: FullProblem[] = [
     prompt:
       'Мяч брошен с поверхности земли со скоростью $20\\text{ м/с}$ под углом $30^\\circ$ к горизонту. Сопротивлением воздуха пренебречь, $g = 10\\text{ м/с}^2$. Найдите максимальную высоту подъёма мяча (в метрах).',
     diagram: 'projectile_motion',
+    diagramParams: { v0: '20 м/с', angle: '30°' },
     acceptedAnswers: ['5'],
     formatHint: 'Формат: число (в метрах, единицы не писать)',
     solutionSummary:
@@ -293,7 +297,8 @@ export const FULL_PROBLEMS: FullProblem[] = [
     title: 'Смешанное соединение резисторов и полная цепь',
     prompt:
       'Батарейка с ЭДС $15\\text{ В}$ и внутренним сопротивлением $1\\text{ Ом}$ подключена к цепи из последовательно соединённого резистора $2\\text{ Ом}$ и участка из двух параллельных резисторов по $4\\text{ Ом}$. Найдите мощность (в Ваттах), выделяемую на резисторе $2\\text{ Ом}$.',
-    diagram: 'dc_circuit',
+    diagram: 'dc_circuit_mixed',
+    diagramParams: { emf: '15 В', rInt: '1 Ом', r1: '2 Ом', r2: '4 Ом', r3: '4 Ом' },
     acceptedAnswers: ['18'],
     formatHint: 'Формат: число (в Ваттах, без единиц измерения)',
     solutionSummary:
@@ -325,6 +330,7 @@ export const FULL_PROBLEMS: FullProblem[] = [
     prompt:
       'Предмет высотой $4\\text{ см}$ расположен перед собирающей линзой на расстоянии $15\\text{ см}$. Фокусное расстояние линзы равно $10\\text{ см}$. Найдите высоту действительного изображения (в см).',
     diagram: 'convex_lens',
+    diagramParams: { F: '10 см', d: '15 см', f: 'f' },
     acceptedAnswers: ['8'],
     formatHint: 'Формат: целое число (в см)',
     solutionSummary:
